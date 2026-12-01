@@ -6,9 +6,9 @@
 <title>リカリア チーム戦</title>
 <link rel="icon" type="image/png" href="img/favicon-32.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="theme.css?v=20261124220000">
-<link rel="stylesheet" href="quest.css?v=20261124220000">
-<link rel="stylesheet" href="rikaria.css?v=20261124220000">
+<link rel="stylesheet" href="theme.css?v=20261201112558">
+<link rel="stylesheet" href="quest.css?v=20261201112558">
+<link rel="stylesheet" href="rikaria.css?v=20261201112558">
 <style>
   #app { background:url(img/rikaria/title-bg.webp) center/cover no-repeat, #1d1648; }
   .q-bg-r { background:rgba(10,6,36,.55); }
@@ -144,13 +144,13 @@
 
 </div>
 
-<script src="firebase-config.js?v=20261124220000"></script>
+<script src="firebase-config.js?v=20261201112558"></script>
 <script type="module">
-import { signIn, db, ref, set, get, update, onValue, serverNow, $, showScreen, confetti, makeAdvLog, makeQStat } from './lib.js?v=20261124220000';
-import { fiscalYear, ensureOwner, cmdImg } from './quest.js?v=20261124220000';
+import { signIn, db, ref, set, get, update, onValue, serverNow, $, showScreen, confetti, makeAdvLog, makeQStat } from './lib.js?v=20261201112558';
+import { fiscalYear, ensureOwner, cmdImg } from './quest.js?v=20261201112558';
 import { JOBS, JOB_KEYS, MP_MAX, LEARN, ELEMS, ELEM, heroImg, skillName, rankOf, rankCost, canRankUp, rankUp, loadoutOf, learned, migrateChar, expToNext, unitById, battleBg, weakOf, LOAD_N, OBLION,
-         newChar, ITEMS, carryList, skGot, skShown, jobLabel, titleOf, spiritImg, storyBoss, storyOb, TOWN_DEFAULT , itemImg, iconHtml, statsOf, addExp, zkMerge, dayNo, soloDayCap } from './rikaria-data.js?v=20261124220000';
-import { el, esc, drawField, moveField, cameraOf, cellAt, dmgFx, supportFx, ovban, redflash, MAP, spiritHtml } from './rikaria-view.js?v=20261124220000';
+         newChar, ITEMS, carryList, skGot, skShown, jobLabel, titleOf, spiritImg, storyBoss, storyOb, TOWN_DEFAULT , itemImg, iconHtml, statsOf, addExp, zkMerge, dayNo, soloDayCap } from './rikaria-data.js?v=20261201112558';
+import { el, esc, drawField, moveField, cameraOf, cellAt, dmgFx, supportFx, ovban, redflash, MAP, spiritHtml } from './rikaria-view.js?v=20261201112558';
 
 var TS = { '.sv': 'timestamp' };
 var uid = null, pin = null, state = null, sid = '', ch = null, look = 'a', job = 'warrior', gp = 0;
@@ -171,7 +171,11 @@ if (PARTY) { try { MYQ = JSON.parse(localStorage.getItem('qraft.quest.me') || 'n
   try { saved = JSON.parse(localStorage.getItem('qraft.rikaria') || 'null'); } catch (e) {}
   if (PARTY) return partyBoot(qp);
   if (qp) $('pin').value = qp; else if (saved) $('pin').value = saved.pin;
-  if (saved && (!qp || qp === saved.pin)) { if (await openRoom(saved.pin, true)) pickNum(saved.n, true); }
+  if (saved && (!qp || qp === saved.pin)) {   /* 自動で入り直すのはプレイ中の部屋だけ（待合室のまま残った古い部屋に入ってしまった。2026-12-01） */
+    var sst = (await get(ref(db, 'rooms/' + saved.pin + '/state'))).val();
+    if (sst && sst.mode === 'rikaria' && (sst.phase === 'run' || sst.phase === 'saving')) { if (await openRoom(saved.pin, true)) pickNum(saved.n, true); }
+    else { try { localStorage.removeItem('qraft.rikaria'); } catch (e) {} $('pin').value = qp || ''; if (qp) openRoom(qp, false); }
+  }
   else if (qp) openRoom(qp, false);
 })();
 async function partyBoot(qp) {

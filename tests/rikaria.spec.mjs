@@ -353,3 +353,31 @@ test('記録画面：先生がキャラを消すと、生徒はキャラ作り�
   expect(await rest('GET', `quest/${Y}/chars/3-9-2`)).toBeNull();
   expect(await rest('GET', `quest/${Y}/keys/3-9-2`)).toBe('del223');   // 合言葉は残る
 });
+
+test('待合室のまま先生が閉じた部屋に、生徒が自動で入り直さない（2026-12-01）', async ({ browser }) => {
+  const tctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+  let host = await tctx.newPage();
+  await host.goto('records.html?emu=1');
+  const id = host.locator('#myUid'); await expect(id).not.toBeEmpty({ timeout: 15000 });
+  await rest('PUT', 'admins/' + (await id.textContent()).trim(), true);
+  await rest('PUT', `quest/${Y}/keys/1-1-5`, 'abc523');
+  await host.evaluate(() => localStorage.setItem('qraft.rikaria.last', JSON.stringify({ g: '1', c: '1', t: '300', sets: ['chu1-mono.json'] })));
+  await host.goto('rikaria-host.html?emu=1');
+  await host.locator('#btnCreate').click();
+  await expect(host.locator('#s-lobby')).toBeVisible();
+  const pin1 = (await host.locator('#pin').textContent()).replace(/\s/g, '');
+  const sctx = await browser.newContext();
+  const st = await join(sctx, pin1, 5, 'warrior', 'テスト');
+  await host.close();   // 始めずに閉じる
+  await expect.poll(async () => (await rest('GET', 'rooms/' + pin1 + '/state/phase')), { timeout: 10000 }).toBe('end');
+  host = await tctx.newPage();
+  await host.goto('rikaria-host.html?emu=1');
+  await host.locator('#btnCreate').click();
+  await expect(host.locator('#s-lobby')).toBeVisible();
+  await st.goto('rikaria-play.html?emu=1');
+  await expect(st.locator('#s-join')).toBeVisible();
+  await st.waitForTimeout(1500);
+  await expect(st.locator('#pin')).toBeEnabled();
+  await expect(st.locator('#pin')).toHaveValue('');
+  expect(await st.evaluate(() => localStorage.getItem('qraft.rikaria'))).toBeNull();
+});
