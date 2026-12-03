@@ -381,6 +381,8 @@ export function prepareQuestion(q, doShuffle) {
   };
 }
 export function maskOf(list) { return list.reduce(function (m, i) { return m | (1 << i); }, 0); }
+/* 選んだ答え（ビットの数）が正解か。複数選択は全部そろって正解、1つ選ぶ問題で正解がいくつもあるときは、どれを選んでも正解（2026-12-04） */
+export function isMaskCorrect(q, mask) { return q.multi ? mask === maskOf(q.correct) : q.correct.some(function (i) { return mask === (1 << i); }); }
 
 /* ====================================================================
    入力式（答えを打ち込む問題）の判定
@@ -801,6 +803,28 @@ export function weakQueue(pool, st, n) {
   var k = pool.map(function (q, i) { return [Math.pow(Math.random(), 1 / QST_W[qstOf(st, q)]), i]; });
   k.sort(function (a, b) { return b[0] - a[0]; });
   return k.slice(0, n || 10).map(function (x) { return x[1]; }).reverse();
+}
+/* 次の問題（リカリア）。p = { queue, again, rest }。queue はうしろから出す */
+export function nextQ(p, pool, st) {
+  if (!p.queue || !p.queue.length) { p.queue = freshQ(p, pool, st, p.last); p.rest = []; }   /* 休ませた問題は、その次の10問からまた出る */
+  return (p.last = p.queue.pop());
+}
+/* いま並んでいない問題を、色の重みで10問。しばらく休ませる問題と直前の問題は、ほかに問題があれば入れない */
+function freshQ(p, pool, st, qi) {
+  var k = weakQueue(pool, st, pool.length), inQ = p.queue || [], rest = p.rest || [];
+  var f = k.filter(function (i) { return i !== qi && inQ.indexOf(i) < 0 && rest.indexOf(i) < 0; });
+  if (!f.length) f = k.filter(function (i) { return i !== qi && inQ.indexOf(i) < 0; });
+  if (!f.length && !inQ.length) f = k;
+  return f.slice(-10);
+}
+/* まちがえた問題は3〜6問あとにもう一度。続けて3回まちがえたら、しばらく休ませて先へ進む（同じ問題ばかりになって進めなかった。2026-12-04） */
+export function requeueQ(p, qi, ok, pool, st) {
+  p.again = p.again || {};
+  if (ok) { delete p.again[qi]; return; }
+  p.again[qi] = (p.again[qi] || 0) + 1;
+  if (p.again[qi] >= 3) { delete p.again[qi]; p.rest = (p.rest || []).filter(function (i) { return i !== qi; }).concat(qi).slice(-10); return; }
+  if (p.queue.length < 6) p.queue = freshQ(p, pool, st, qi).slice(-(6 - p.queue.length)).concat(p.queue);   /* 残りが少ないと、すぐ同じ問題にもどるので足す */
+  var pos = Math.min(p.queue.length, 3 + Math.floor(Math.random() * 4)); p.queue.splice(p.queue.length - pos, 0, qi);
 }
 export function qstSet(st, q, v) {
   if (!st || !q || q._s == null || !/^[a-z0-9-]{1,24}$/.test(q._s) || q._i > 399) return false;

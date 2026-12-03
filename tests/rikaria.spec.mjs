@@ -381,3 +381,41 @@ test('待合室のまま先生が閉じた部屋に、生徒が自動で入り�
   await expect(st.locator('#pin')).toHaveValue('');
   expect(await st.evaluate(() => localStorage.getItem('qraft.rikaria'))).toBeNull();
 });
+
+test('正解が2つある問題：どれか1つで正解の問題も、全部えらぶ問題も正解できる（2026-12-04）', async ({ browser }) => {
+  const tctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+  await tctx.route('**/questions/chu1-mono.json*', (r) => r.fulfill({ json: { title: 't', grade: 1, unit: '身のまわりの物質', questions: [
+    { q: 'どれか1つ', choices: ['まる1', 'ばつ1', 'まる2', 'ばつ2'], answer: [0, 2] },
+    { q: 'ぜんぶ', choices: ['まる1', 'ばつ1', 'まる2', 'ばつ2'], answers: [0, 2] }] } }));
+  const host = await tctx.newPage();
+  await host.goto('records.html?emu=1');
+  const id = host.locator('#myUid'); await expect(id).not.toBeEmpty({ timeout: 15000 });
+  await rest('PUT', 'admins/' + (await id.textContent()).trim(), true);
+  for (const n of [6, 7]) await rest('PUT', `quest/${Y}/keys/1-4-${n}`, 'abc' + n + '23');
+  await host.evaluate(() => localStorage.setItem('qraft.rikaria.last', JSON.stringify({ g: '1', c: '4', t: '300', sets: ['chu1-mono.json'] })));
+  await host.goto('rikaria-host.html?emu=1');
+  await expect(host.locator('#selInfo')).toContainText('まどろみの錬金工房');
+  await host.locator('#btnCreate').click();
+  await expect(host.locator('#s-lobby')).toBeVisible();
+  const pin = (await host.locator('#pin').textContent()).replace(/\s/g, '');
+  const a = await join(await browser.newContext(), pin, 6, 'mage', 'まほう');
+  let b = await join(await browser.newContext(), pin, 7, 'monk', 'ぶとう');
+  await expect(host.locator('#btnStart')).toBeEnabled({ timeout: 15000 });
+  await host.locator('#btnStart').click();
+  await skipStory(host, '#s-run');
+  // リーダーは班の前回の記録で変わるので、練習問題が出ているほうで試す
+  await expect.poll(async () => (await a.locator('#s-prac').isVisible()) || (await b.locator('#s-prac').isVisible()), { timeout: 20000 }).toBe(true);
+  if (await a.locator('#s-prac').isVisible()) b = a;
+  const seen = {};
+  for (let i = 0; i < 6 && !(seen.any && seen.multi); i++) {
+    await expect(b.locator('#prCmd .choices button:not([disabled])').first()).toBeVisible({ timeout: 10000 });
+    const multi = (await b.locator('#prCmd .qbox').textContent()).includes('ぜんぶ');
+    const box = b.locator('#prCmd .choices button');
+    await box.filter({ hasText: multi ? 'まる1' : seen.any ? 'まる1' : 'まる2' }).click();
+    if (multi) { await box.filter({ hasText: 'まる2' }).click(); await b.getByRole('button', { name: '答える' }).click(); }
+    await expect(b.locator('#prCmd .banner.ok')).toBeVisible({ timeout: 8000 });
+    seen[multi ? 'multi' : 'any'] = true;
+    await expect(b.locator('#prCmd .banner')).toBeHidden({ timeout: 8000 });
+  }
+  expect(seen).toEqual({ any: true, multi: true });
+});
