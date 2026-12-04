@@ -560,6 +560,13 @@ export var N = {
   /* オブリオン：HP＝hp×参加人数×レベルの強さ（正答率70%・15分×2回で倒れるように試算）。hitUp＝形態が1つ進むごとの攻撃の上がり方。rest＝全滅した班が休む秒数 */
   ob: { hp: 900, hpX: [1.3, 1.35, 1.35, 1.1, 1.35, 1.05, 1.25, 1.2, .9], hitUp: .06, rest: 12, swap: 20, spin: 10 }   /* hpX＝形態ごとの補正（技と苦手の変わり方で倒す時間がちがうのをそろえる） */
 };
+/* 敵の強さ（チーム戦。先生が部屋を作るときに選ぶ。2026-12-04）。hp・hit＝敵のHPと攻撃の倍率（普通の攻撃・強い攻撃・ボスの技・毒）、rw＝経験値・ゴールドの倍率。ふつうは前と同じ */
+export var DIFF = { easy: { n: 'かんたん', hp: .75, hit: .7, rw: 1 }, normal: { n: 'ふつう', hp: 1, hit: 1, rw: 1 }, hard: { n: '難しい', hp: 1.6, hit: 2.1, dp: 1, rw: 1.2 }, oni: { n: '鬼', hp: 2.5, hit: 2.5, dp: 1.5, rw: 1.5 } };
+/* 難しい・鬼だけ：班の打たれ強さ（HP÷防具と守りで減る割合。Lv30・装備4段目の班＝55）に合わせて攻撃を上げる。防具が育つと、決まった倍率では全滅しなくなるため（試算は rikaria-engine.test.mjs） */
+export var DIFF_D0 = 55;
+export function diffOf(k) { return DIFF[k] || DIFF.normal; }
+/* 問題の難しさ：難問の割合（'' ＝選んだまま）。チーム戦と受験の塔で同じ */
+export var QDIFF = { easy: { n: 'かんたん', r: 0 }, normal: { n: 'ふつう', r: .3 }, hard: { n: 'むずかしい', r: .8 } };
 /* 報酬（班の全員に同じだけ）。ob＝オブリオンを倒したとき、その形態の戦いに一度でも参加した人に（SPも） */
 /* gold は1年の値。学年の倍率は goldOf（エンジンが使う） */
 export var REWARD = { zako: { exp: 30, gold: 5 }, guard: { exp: 80, gold: 15 }, boss: { exp: 250, gold: 60 }, ob: { exp: 400, gold: 100, sp: 3 }, ok: 6, wipeExp: .8 };
@@ -711,6 +718,7 @@ export var STORY = {
     { h: 'はじまりの村', s: '忘却の王オブリオンが世界の知識を封じ、{町}は霧に包まれた廃墟になった。ここに残ったのは、知識の力で戦う見習いの冒険者たち――きみたちだ。正解のひとつひとつが、この村をよみがえらせる。' },
     { h: 'ひろがる町', s: '{町}に人がもどり、噴水がふたたび歌いはじめた。けれど、霧の向こうにはまだ封じられた知識が眠っている。生命、変化、空、電気。新しい冒険が待っている。' },
     { h: '城のよみがえる日', s: '壁と門に守られて、{町}は町になった。奥の城だけが、まだ霧の中で眠っている。最後の知識を取りもどし、オブリオンとの決着をつけよう。' }],
+  bossAway: '「{単元}の知識」がもどり、地図に旗が立った。',
   bossEnd: '「{単元}の知識」が{町}にもどってきた。――{町の様子}。',
   boss: {
     matter: '工房の炉の火が静まり、ビーカーの中に澄んだ水が満ちる。物の性質を見分ける力が、きみたちの手にもどった。',
@@ -751,9 +759,10 @@ export function storyOpen(grade, town, stage) {
   var g = Math.max(1, Math.min(3, Number(grade) || 1)), o = STORY.open[g];
   return { h: g + '年の章「' + o.h + '」', s: fill(o.s, { 町: town || TOWN_DEFAULT }), img: townImg(stage != null ? stage : townStart(g)) };
 }
-export function storyBoss(u, town, stage) {
+/* away＝ほかの学年の単元（町は育たない） */
+export function storyBoss(u, town, stage, away) {
   var st = stg(stage);
-  return { h: u.boss.n + ' をたおした！', s: (STORY.boss[u.id] || '') + fill(STORY.bossEnd, { 単元: u.unit, 町: town || TOWN_DEFAULT, 町の様子: TOWN[st].d }), img: townImg(st) };
+  return { h: u.boss.n + ' をたおした！', s: (STORY.boss[u.id] || '') + fill(away ? STORY.bossAway : STORY.bossEnd, { 単元: u.unit, 町: town || TOWN_DEFAULT, 町の様子: TOWN[st].d }), img: townImg(st) };
 }
 /* when＝'b' 戦いの前 / 'a' 倒したあと */
 export function storyOb(k, when, town) {

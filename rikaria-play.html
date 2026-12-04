@@ -6,9 +6,9 @@
 <title>リカリア チーム戦</title>
 <link rel="icon" type="image/png" href="img/favicon-32.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="theme.css?v=20261204140000">
-<link rel="stylesheet" href="quest.css?v=20261204140000">
-<link rel="stylesheet" href="rikaria.css?v=20261204140000">
+<link rel="stylesheet" href="theme.css?v=20261204150000">
+<link rel="stylesheet" href="quest.css?v=20261204150000">
+<link rel="stylesheet" href="rikaria.css?v=20261204150000">
 <style>
   #app { background:url(img/rikaria/title-bg.webp) center/cover no-repeat, #1d1648; }
   .q-bg-r { background:rgba(10,6,36,.55); }
@@ -144,13 +144,13 @@
 
 </div>
 
-<script src="firebase-config.js?v=20261204140000"></script>
+<script src="firebase-config.js?v=20261204150000"></script>
 <script type="module">
-import { signIn, db, ref, set, get, update, onValue, serverNow, $, showScreen, confetti, makeAdvLog, makeQStat } from './lib.js?v=20261204140000';
-import { fiscalYear, ensureOwner, cmdImg } from './quest.js?v=20261204140000';
+import { signIn, db, ref, set, get, update, onValue, serverNow, $, showScreen, confetti, makeAdvLog, makeQStat } from './lib.js?v=20261204150000';
+import { fiscalYear, ensureOwner, cmdImg } from './quest.js?v=20261204150000';
 import { JOBS, JOB_KEYS, MP_MAX, LEARN, ELEMS, ELEM, heroImg, skillName, rankOf, rankCost, canRankUp, rankUp, loadoutOf, learned, migrateChar, expToNext, unitById, battleBg, weakOf, LOAD_N, OBLION,
-         newChar, ITEMS, carryList, skGot, skShown, jobLabel, titleOf, spiritImg, storyBoss, storyOb, TOWN_DEFAULT , itemImg, iconHtml, statsOf, addExp, zkMerge, dayNo, soloDayCap } from './rikaria-data.js?v=20261204140000';
-import { el, esc, drawField, moveField, cameraOf, cellAt, dmgFx, supportFx, ovban, redflash, MAP, spiritHtml } from './rikaria-view.js?v=20261204140000';
+         newChar, ITEMS, carryList, skGot, skShown, jobLabel, titleOf, spiritImg, storyBoss, storyOb, TOWN_DEFAULT , itemImg, iconHtml, statsOf, addExp, zkMerge, dayNo, soloDayCap, diffOf, QDIFF } from './rikaria-data.js?v=20261204150000';
+import { el, esc, drawField, moveField, cameraOf, cellAt, dmgFx, supportFx, ovban, redflash, MAP, spiritHtml } from './rikaria-view.js?v=20261204150000';
 
 var TS = { '.sv': 'timestamp' };
 var uid = null, pin = null, state = null, sid = '', ch = null, look = 'a', job = 'warrior', gp = 0;
@@ -310,7 +310,7 @@ function render() {
 function drawPrep() {
   var J = JOBS[ch.j], ld = loadoutOf(ch);
   $('ppHero').src = heroImg(ch.j, ch.lk, ch.pr);
-  $('ppPlace').textContent = PARTY ? 'なかまと冒険 ・ ' + U.area + '（' + U.unit + '）' : state.g + '年' + state.c + '組 ・ ' + (isOb() ? '忘却の城：' + OBLION[state.ob - 1].n + '（クラス全員で戦う）' : U.area + '（' + U.unit + '）');
+  $('ppPlace').textContent = PARTY ? 'なかまと冒険 ・ ' + U.area + '（' + U.unit + '）' : state.g + '年' + state.c + '組 ・ ' + (isOb() ? '忘却の城：' + OBLION[state.ob - 1].n + '（クラス全員で戦う）' : U.area + '（' + (U.g !== state.g ? U.g + '年 ' : '') + U.unit + '）') + (state.df ? ' ・ 敵の強さ：' + diffOf(state.df).n : '') + (state.qd ? ' ・ 問題：' + QDIFF[state.qd].n : '');
   $('ppTitle').textContent = ch.n + (titleOf(ch) ? '〈' + titleOf(ch) + '〉' : '') + '　' + jobLabel(ch.j, ch.pr) + ' Lv.' + ch.lv + '　' + gp + '班';
   $('ppSp').textContent = 'SP ' + (ch.sp || 0) + '　つぎのレベルまで ' + Math.max(0, expToNext(ch.lv) - (ch.exp || 0));
   var mates = Object.keys(players).filter(function (u) { return players[u].gp === gp; });
@@ -369,6 +369,7 @@ $('ppReady').onclick = function () { ready = !ready; writePlayer().catch(functio
 setInterval(function () {
   if (!state || state.phase !== 'run' || !state.ends) return;
   var left = Math.max(0, (state.ends - serverNow()) / 1000), t = '⏱ ' + Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
+  if (state.df && state.df !== 'normal') t = '敵 ' + diffOf(state.df).n + '　' + t;
   ['fdClock', 'prClock', 'btClock'].forEach(function (id) { $(id).textContent = t; });
 }, 500);
 
@@ -671,7 +672,7 @@ async function showResult() {
     if (mine.up) { $('rLv').textContent = 'LEVEL UP! Lv.' + mine.lv; $('rLv').classList.remove('hide'); }
     $('rNote').textContent = mine.saved ? 'ごほうびは自分のキャラに保存しました。' : 'ごほうびを保存できませんでした。通信を確かめて、もう一度ひらいてください。';
   } else if (r) {
-    if (r.boss) { $('rTitle').textContent = U.boss.n + ' を たおした！'; $('rStory').textContent = storyBoss(U, tw.n, tw.st).s; $('rStory').classList.remove('hide'); confetti($('conf'), 40); }
+    if (r.boss) { $('rTitle').textContent = U.boss.n + ' を たおした！'; $('rStory').textContent = storyBoss(U, tw.n, tw.st, U.g !== state.g).s; $('rStory').classList.remove('hide'); confetti($('conf'), 40); }
     [['けいけんち', '+' + r.exp], ['ゴールド', '+' + r.gold], ['正解', r.ok + '/' + r.ans], ['班の進み', r.fl > 4 ? 'ボスの間' : r.fl + '階 🔑' + r.keys]].forEach(function (x) { var c = el('div', 'card'); c.appendChild(el('span', 'mut', x[0])); c.appendChild(el('b', '', x[1])); box.appendChild(c); });
     if (r.up) { $('rLv').textContent = 'LEVEL UP! Lv.' + r.lv; $('rLv').classList.remove('hide'); }
     $('rNote').textContent = (r.ttl ? '称号「' + r.ttl + '」を手に入れた！　' : '') + (r.sp ? 'スキルポイント +' + r.sp + '（次の準備画面で技を上げられる）　' : '') + 'つづきは次の授業で。';

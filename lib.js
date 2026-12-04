@@ -747,7 +747,7 @@ export async function loadQEdits(force) {
 export function applyQEdit(q, x) {
   if (!x) return q;
   var o = Object.assign({}, q);
-  if (typeof x.q === 'string') o.q = x.q;
+  if (typeof x.q === 'string') { o.q = x.q; o._q0 = q.q; }   /* _q0＝直す前の問題文（難問の仕分け hardq.js が使う） */
   if (typeof x.ex === 'string') o.ex = x.ex;
   if (x.c) {
     if (o.type === 'text') o.accept = Object.keys(x.c).map(function (k) { return x.c[k]; }).filter(function (v) { return typeof v === 'string' && v; });
@@ -810,12 +810,22 @@ export function nextQ(p, pool, st) {
   return (p.last = p.queue.pop());
 }
 /* いま並んでいない問題を、色の重みで10問。しばらく休ませる問題と直前の問題は、ほかに問題があれば入れない */
-function freshQ(p, pool, st, qi) {
+function freshQ(p, pool, st, qi, n) {
+  n = n || 10;
   var k = weakQueue(pool, st, pool.length), inQ = p.queue || [], rest = p.rest || [];
   var f = k.filter(function (i) { return i !== qi && inQ.indexOf(i) < 0 && rest.indexOf(i) < 0; });
   if (!f.length) f = k.filter(function (i) { return i !== qi && inQ.indexOf(i) < 0; });
   if (!f.length && !inQ.length) f = k;
-  return f.slice(-10);
+  if (pool.hr == null) return f.slice(-n);
+  /* 問題の難しさ（2026-12-04）：新しく出す問題のうち、難問が hr の割合になるように1問ずつ配る（hardq.js の makePool が pool.hard・pool.hr を付ける）。片方が足りないときは、もう片方から */
+  var H = f.filter(function (i) { return pool.hard[i]; }), E = f.filter(function (i) { return !pool.hard[i]; }), out = [];
+  if (p.hc == null) p.hc = Math.random();
+  while (out.length < n && (H.length || E.length)) {
+    var c = p.hc + pool.hr, w = c >= 1 - 1e-9; p.hc = w ? c - 1 : c;
+    var from = w ? (H.length ? H : E) : (E.length ? E : H);
+    out.push(from.pop());
+  }
+  return out.reverse();   /* うしろから出す */
 }
 /* まちがえた問題は3〜6問あとにもう一度。続けて3回まちがえたら、しばらく休ませて先へ進む（同じ問題ばかりになって進めなかった。2026-12-04） */
 export function requeueQ(p, qi, ok, pool, st) {
@@ -823,7 +833,7 @@ export function requeueQ(p, qi, ok, pool, st) {
   if (ok) { delete p.again[qi]; return; }
   p.again[qi] = (p.again[qi] || 0) + 1;
   if (p.again[qi] >= 3) { delete p.again[qi]; p.rest = (p.rest || []).filter(function (i) { return i !== qi; }).concat(qi).slice(-10); return; }
-  if (p.queue.length < 6) p.queue = freshQ(p, pool, st, qi).slice(-(6 - p.queue.length)).concat(p.queue);   /* 残りが少ないと、すぐ同じ問題にもどるので足す */
+  if (p.queue.length < 6) p.queue = freshQ(p, pool, st, qi, 6 - p.queue.length).concat(p.queue);   /* 残りが少ないと、すぐ同じ問題にもどるので足す */
   var pos = Math.min(p.queue.length, 3 + Math.floor(Math.random() * 4)); p.queue.splice(p.queue.length - pos, 0, qi);
 }
 export function qstSet(st, q, v) {

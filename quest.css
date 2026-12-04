@@ -925,3 +925,13 @@ img.slot:not(.ok) { visibility:hidden; }
 .pk-bg .pk { overflow-y:auto; overscroll-behavior:contain; }
 .pk-bg .pk .seg button { background:none; border:0; color:#fff; padding:.3em .5em .3em 1.35em; border-radius:.4em; }
 .pk-bg .pk .seg button.on { color:var(--rk-yel); background:var(--rk-band); }
+
+/* 受験の塔（2026-12-04） */
+.wm-node.tower .wpin { background:#ff8a3c; }
+.wm-node.tower small { background:#b4431a; }
+.ex-p .mut { font-size:.78em; line-height:1.4; max-width:none; } .ex-p { gap:.25em; } .ex-seg { margin:0; } .ex-seg > b { font-size:.75em; }
+.ex-bt { display:flex; flex-wrap:wrap; gap:.3em; margin-top:.15em; }
+.ex-b { font:inherit; font-size:.78em; font-weight:800; min-height:2.5em; padding:.1em .55em; border-radius:.6em; border:.12em solid rgba(255,255,255,.35); background:#241a55; color:#fff; cursor:pointer; }
+.ex-b.on { background:#ffe27a; color:#241a55; border-color:#ffe27a; }
+.ex-lack { font-size:.78em; color:#ffd27a; font-weight:700; }
+.ex-p .wm-go .btn { font-size:.95em; padding-top:.35em; padding-bottom:.35em; }

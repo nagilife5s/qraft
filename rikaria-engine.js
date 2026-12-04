@@ -4,7 +4,7 @@
  * 生徒の画面には view() の中身を送る。node で単体テストできる（tests/rikaria-engine.test.mjs）。
  */
 import { lapX, goldOf, JOBS, N, REWARD, RANK_POW, RANK_SEC, MP_MAX, lvMult, weakOf, ELEMS, ELEM, skillName, rankOf, loadoutOf, skillFx, elemFx,
-  zakoImg, guardImg, bossImg, bossTitle, BOSS_SK, BSK_SAY, OBLION, oblionImg, ITEMS, isCarry, zkAdd, zkBit, rollZako, zakoOf, RARE, NZ } from './rikaria-data.js';
+  zakoImg, guardImg, bossImg, bossTitle, BOSS_SK, BSK_SAY, OBLION, oblionImg, ITEMS, isCarry, zkAdd, zkBit, rollZako, zakoOf, RARE, NZ, diffOf, DIFF_D0 } from './rikaria-data.js';
 
 var rnd = function (a) { return a[Math.floor(Math.random() * a.length)]; };
 var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
@@ -49,15 +49,23 @@ var SPOTS = [[15, 4], [19, 3], [14, 16], [19, 17], [4, 9], [30, 7], [13, 8], [20
 export function newGroup(opt) {
   var G = { unit: opt.unit, lap: opt.lap || 0, fl: opt.fl || 1, keys: opt.keys || 0, wins: opt.wins || 0, map: buildMap(),
     ph: 'explore', t: 0, seq: 0, ev: [], mobs: [], foes: [], kind: null, mem: {}, order: [], guardCnt: 0, grp: {}, target: null, path: [], dir: 'right',
-    stepT: 0, mobT: 0, encT: 0, resT: 0, cleared: false, bossDown: false, trail: [], hpX: opt.hpX || 1 };   /* hpX＝敵のHPの倍率（なかまと冒険：参加者の平均レベルで強くする） */   /* trail＝リーダーが通ったマス（班員が一列でついて歩く） */
+    stepT: 0, mobT: 0, encT: 0, resT: 0, cleared: false, bossDown: false, trail: [], hpX: opt.hpX || 1, gg: opt.gg || 0,
+    dfHp: opt.dfHp || diffOf(opt.diff).hp, hitX: opt.hitX || 1, rwX: diffOf(opt.diff).rw };   /* diff＝敵の強さ（かんたん〜鬼）・gg＝ゴールドの学年（ほかの学年の単元でも、クラスの学年の額） */   /* hpX＝敵のHPの倍率（なかまと冒険：参加者の平均レベルで強くする） */   /* trail＝リーダーが通ったマス（班員が一列でついて歩く） */
   G.pos = G.map.start.slice();
   opt.mem.forEach(function (m) { addMember(G, m); });
+  if (!opt.hitX) G.hitX = diffHitX(opt.diff, G.order.map(function (id) { return G.mem[id]; }));
   spawnMobs(G);
   if (opt.snap) restore(G, opt.snap);
   return G;
 }
 /* なかまと冒険：敵のHPの倍率＝参加者の平均レベルの攻撃倍率 lvMult（技のダメージの伸びと合わせて、どのレベルの集まりでも同じくらいの手ごたえ） */
 export function partyHpX(avgLv) { return lvMult(avgLv || 1); }
+/* 敵の強さ（かんたん〜鬼）の攻撃の倍率。難しい・鬼は、班の打たれ強さの平均に合わせて上がる */
+export function diffHitX(diff, mem) {
+  var d = diffOf(diff); if (!d.dp || !mem.length) return d.hit;
+  var t = mem.reduce(function (a, m) { return a + m.mx / ((m.cut || 1) * Math.max(.2, 1 - .04 * m.def)); }, 0) / mem.length;
+  return d.hit * Math.max(.7, Math.pow(t / DIFF_D0, d.dp));
+}
 export function addMember(G, m) {
   var J = JOBS[m.j] || JOBS.warrior;
   G.mem[m.id] = { id: m.id, name: m.name, j: JOBS[m.j] ? m.j : 'warrior', lk: m.lk, lv: m.lv || 1, atk: m.atk || J.atk, def: m.def != null ? m.def : J.def,
@@ -126,7 +134,7 @@ function encounter(G, kind, mob) { G.ph = 'enc'; G.encT = .9; G.encKind = kind; 
 
 /* ------------------------------------------------------------ 戦闘のはじまり */
 function foe(G, kind, n, t, img, hpBase, extra) {
-  var hp = Math.round(hpBase * people(G) * lapX(G.lap).hp * (G.hpX || 1));
+  var hp = Math.round(hpBase * people(G) * lapX(G.lap).hp * (G.hpX || 1) * (G.dfHp || 1));
   return Object.assign({ n: n, t: t, img: img, hp: hp, mx: hp, chg: 0, charged: false, atk: 3 + Math.random() * 3, aim: null, stun: 0, dots: [], kind: kind }, extra || {});
 }
 export function startBattle(G, kind, mob) {
@@ -147,7 +155,7 @@ export function startBattle(G, kind, mob) {
 }
 /* ------------------------------------------------------------ オブリオン（クラス全員で1体。HPと技・タイプは全班で共有し、攻撃を受けるのは班ごと）
  * 先生のPCが newOblion で1つ作り、各班に startOblion で入れる。0.5秒ごとに obTick(O) を1回、各班の step(G) をいつもどおり */
-export function obHp(k, people, avgLv) { return Math.round(N.ob.hp * (N.ob.hpX[k - 1] || 1) * Math.max(1, people) * lvMult(avgLv || 1)); }
+export function obHp(k, people, avgLv, diff) { return Math.round(diffOf(diff).hp * N.ob.hp * (N.ob.hpX[k - 1] || 1) * Math.max(1, people) * lvMult(avgLv || 1)); }
 export function newOblion(k, mx, hp) {
   var D = OBLION[k - 1];
   var O = { k: k, n: D.n, t: D.t, sw: D.sw || '', ei: 0, swT: 0, mx: mx, hp: hp > 0 ? Math.min(hp, mx) : mx, sk: D.sk, skT: N.bsk.first, cast: null, heals: 0, ward: 0, rage: 0, last: -1, groups: [] };
@@ -344,7 +352,7 @@ export function step(G, dt) {
     if (m.gs) { m.gs.t -= dt; if (m.gs.t <= 0) m.gs = null; }
     if (m.counter) { m.counter.t -= dt; if (m.counter.t <= 0) m.counter = null; }
     if (m.seal > 0) m.seal = Math.max(0, m.seal - dt);
-    if (m.psn > 0) { m.psn = Math.max(0, m.psn - dt); m.pacc = (m.pacc || 0) + dt; if (m.pacc >= 2 && !m.dn && G.ph === 'battle') { m.pacc = 0; m.hp = Math.max(1, m.hp - N.bsk.psnDmg); } }   /* 毒では倒れない */
+    if (m.psn > 0) { m.psn = Math.max(0, m.psn - dt); m.pacc = (m.pacc || 0) + dt; if (m.pacc >= 2 && !m.dn && G.ph === 'battle') { m.pacc = 0; m.hp = Math.max(1, m.hp - Math.max(1, Math.round(N.bsk.psnDmg * (G.hitX || 1)))); } }   /* 毒では倒れない */
   });
 }
 function battleTick(G, dt) {
@@ -374,7 +382,7 @@ function battleTick(G, dt) {
     }
     if (f.chg > 0) {
       f.chg -= dt;
-      if (f.chg <= 0) { f.chg = 0; var dd = N.chg[kk] * lapX(G.lap).hit * obUp(f); alive(G).forEach(function (m) { hurt(G, m, dd, f); }); emit(G, { t: 'ban', s: f.n + ' の強い攻撃！ 全員にダメージ', big: 1 }); }
+      if (f.chg <= 0) { f.chg = 0; var dd = N.chg[kk] * lapX(G.lap).hit * obUp(f) * (G.hitX || 1); alive(G).forEach(function (m) { hurt(G, m, dd, f); }); emit(G, { t: 'ban', s: f.n + ' の強い攻撃！ 全員にダメージ', big: 1 }); }
       return;
     }
     f.atk -= dt;
@@ -402,7 +410,7 @@ function battleTick(G, dt) {
 }
 /* ふつうの攻撃1回のダメージ（怒り・オブリオンの形態で上がる） */
 function obUp(f) { return f.ob ? 1 + N.ob.hitUp * (f.ob.k - 1) : 1; }
-function hitOf(G, f) { return N.hit[kindKey(G, f)] * lapX(G.lap).hit * (f.rage > 0 ? N.bsk.rageX : 1) * obUp(f); }
+function hitOf(G, f) { return N.hit[kindKey(G, f)] * lapX(G.lap).hit * (f.rage > 0 ? N.bsk.rageX : 1) * obUp(f) * (G.hitX || 1); }
 
 /* ------------------------------------------------------------ ボスの技（単元のボスは班ごと、オブリオンは全班いっせい）
  * B＝技を持つもの（単元のボスの敵、またはオブリオンの共有の体 O）。Gs＝効果をかける班。戻り値 true＝この0.5秒は予兆で手が止まる */
@@ -457,7 +465,7 @@ function hurt(G, m, d, f) {
 
 /* ------------------------------------------------------------ 勝ち・全滅 */
 /* ゴールドは学年の倍率をかける（goldOf） */
-function give(G, r, kind) { var gd = kind ? goldOf(kind, G.unit && G.unit.g) : r.gold; present(G).forEach(function (m) { m.rw.exp += r.exp * lapX(G.lap).exp; m.rw.gold += gd; }); }
+function give(G, r, kind) { var gd = kind ? goldOf(kind, G.gg || (G.unit && G.unit.g)) : r.gold; present(G).forEach(function (m) { m.rw.exp += r.exp * lapX(G.lap).exp; m.rw.gold += gd; }); }
 function win(G) {
   if (G.ph !== 'battle') return;
   G.ph = 'result'; G.resT = 3; G.grp.reveal = 0;
@@ -525,7 +533,7 @@ export function view(G) {
 
 /* ------------------------------------------------------------ 止める・続きから */
 export function snapshot(G) {
-  var s = { fl: G.fl, keys: G.keys, wins: G.wins, lap: G.lap, pos: G.pos };
+  var s = { fl: G.fl, keys: G.keys, wins: G.wins, lap: G.lap, pos: G.pos, dx: G.dfHp };
   if (G.ph === 'battle' || G.ph === 'enc') {
     s.kind = G.ph === 'enc' ? G.encKind : G.kind;
     if (G.ph === 'battle') s.foes = G.foes.map(function (f) { return { n: f.n, t: f.t, img: f.img, hp: f.hp, mx: f.mx, fin: f.fin ? 1 : 0, gd: f.gd ? 1 : 0, br: f.barrier ? 1 : 0, ch: f.charged ? 1 : 0 }; });
@@ -539,7 +547,8 @@ function restore(G, s) {
   if (s.kind) {
     if (s.foes && s.foes.length) {
       G.ph = 'battle'; G.kind = s.kind; G.summoned = !!s.sum; G.bt = 0; G.guardCnt = 0;
-      G.foes = s.foes.map(function (f) { return { n: f.n, t: f.t, img: f.img, hp: f.hp, mx: f.mx, fin: f.fin, gd: f.gd, barrier: !!f.br, charged: !!f.ch, chg: 0, atk: 3 + Math.random() * 3, aim: null, stun: 0, dots: [] }; });
+      var kx = G.dfHp / (s.dx || 1);   /* 前と敵の強さを変えたとき：残りHPの割合はそのまま、HPを今日の強さに合わせる（同じ強さなら何も変わらない） */
+      G.foes = s.foes.map(function (f) { return { n: f.n, t: f.t, img: f.img, hp: f.hp > 0 ? Math.max(1, Math.round(f.hp * kx)) : 0, mx: Math.max(1, Math.round(f.mx * kx)), fin: f.fin, gd: f.gd, barrier: !!f.br, charged: !!f.ch, chg: 0, atk: 3 + Math.random() * 3, aim: null, stun: 0, dots: [] }; });
       /* 続きから始めた単元のボスにも、技を持たせる（前は技の表を戻していなくて、続きのボスは技を1回も使わなかった。2026-11-15 テストプレイ） */
       if (s.kind === 'boss') G.foes.forEach(function (f) { if (f.fin) { var br = f.barrier; Object.assign(f, bossExtra(BOSS_SK[G.unit.id])); f.barrier = br; } });
       emit(G, { t: 'start', kind: G.kind, s: '前回の戦闘の続きから！' });
@@ -549,6 +558,6 @@ function restore(G, s) {
 }
 /* その日の結果（先生のPCが保存する） */
 export function results(G) {
-  var out = {}; G.order.forEach(function (id) { var m = G.mem[id]; out[id] = { exp: Math.round(m.rw.exp + REWARD.ok * m.rw.ok), gold: Math.round(m.rw.gold), ok: m.rw.ok, ans: m.rw.ans, dmg: m.rw.dmg, heal: m.rw.heal, zk: m.rw.zk || 0 }; });
+  var out = {}; G.order.forEach(function (id) { var m = G.mem[id]; out[id] = { exp: Math.round((m.rw.exp + REWARD.ok * m.rw.ok) * (G.rwX || 1)), gold: Math.round(m.rw.gold * (G.rwX || 1)), ok: m.rw.ok, ans: m.rw.ans, dmg: m.rw.dmg, heal: m.rw.heal, zk: m.rw.zk || 0 }; });
   return out;
 }

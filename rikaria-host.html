@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>リカリア チーム戦（先生）</title>
 <link rel="icon" type="image/png" href="img/favicon-32.png">
-<link rel="stylesheet" href="theme.css?v=20261204140000">
-<link rel="stylesheet" href="quest.css?v=20261204140000">
-<link rel="stylesheet" href="rikaria.css?v=20261204140000">
+<link rel="stylesheet" href="theme.css?v=20261204150000">
+<link rel="stylesheet" href="quest.css?v=20261204150000">
+<link rel="stylesheet" href="rikaria.css?v=20261204150000">
 <style>
   #app { background:url(img/rikaria/title-bg.webp) center/cover no-repeat, #1d1648; }
   .q-bg-r { background:rgba(10,6,36,.6); }
@@ -59,6 +59,8 @@
         <div class="seg" id="segSem"><button type="button" data-v="3" class="on">3学期制</button><button type="button" data-v="2">2学期制</button></div>
         <span class="q-sub" id="obInfo"></span></div>
       <div class="form-row"><b>時間</b><div class="seg" id="segTime"><button type="button" data-v="300">5分</button><button type="button" data-v="600" class="on">10分</button><button type="button" data-v="900">15分</button><button type="button" data-v="1200">20分</button><button type="button" data-v="1800">30分</button><button type="button" data-v="3000">50分</button></div></div>
+      <div class="form-row"><b>敵の強さ</b><div class="seg" id="segDf"><button type="button" data-v="easy">かんたん</button><button type="button" data-v="normal" class="on">ふつう</button><button type="button" data-v="hard">難しい</button><button type="button" data-v="oni">鬼</button></div><span class="q-sub" id="dfNote"></span></div>
+      <div class="form-row"><b>問題の難しさ</b><div class="seg" id="segQd"><button type="button" data-v="" class="on">選んだまま</button><button type="button" data-v="easy">かんたん</button><button type="button" data-v="normal">ふつう</button><button type="button" data-v="hard">むずかしい</button></div><span class="q-sub" id="qdNote"></span></div>
       <div class="form-row"><b>パスワード</b><input type="password" id="pw" autocomplete="off" placeholder="問題ファイルのパスワード"></div>
       <div class="tc-note" id="setupNote">地図でえらんだ単元が、冒険するダンジョンになります。どこで終わっても、班ごとに続きから始まります。</div>
       <!-- 窓のいちばん下の「行」ボタン（承認ずみモック①の形。2026-11-17） -->
@@ -68,10 +70,12 @@
     <!-- 冒険の地図：場所を押すと、その単元になる。霧＝まだボスを倒していない・旗＝クリア -->
     <div class="panel am-wrap" id="amWrap">
       <div class="row" style="flex-wrap:wrap"><b class="grow">🗺 冒険の地図：行き先（単元）をえらぶ</b>
+        <div class="seg" id="segMap" role="group" aria-label="地図の学年"><button type="button" data-v="1" class="on">1年</button><button type="button" data-v="2">2年</button><button type="button" data-v="3">3年</button></div>
         <span class="am-list"><label for="selUnit">単元</label><select id="selUnit"></select></span></div>
       <div class="am-map" id="amMap"></div>
       <div class="q-sub" id="amNote"></div>
     </div>
+    <div class="row" style="flex-wrap:wrap"><b>出す問題</b><div class="seg" id="segSrc"><button type="button" data-v="unit" class="on">この単元だけ</button><button type="button" data-v="all">全学年から</button></div><span class="q-sub">学年をまぜるときは「全学年から」。えらんだセットは、切りかえても残ります。</span></div>
     <div class="qp-white"><div id="picker"></div></div>
     <div class="selbar hide" id="selBar"><span id="selInfo"></span><span id="selChips"></span><button type="button" class="linkbtn" id="selClear">選びなおす</button></div>
   </div>
@@ -86,6 +90,7 @@
   </div>
   <div class="panel"><span class="q-sub">① このアドレスを開く：</span> <b id="joinUrl"></b>　<span class="q-sub">② 参加コード・出席番号・班を入れる　③ 技をえらんで準備OK</span></div>
   <div class="row"><b class="grow">👥 <span id="pcount">0</span>人が参加中　<span id="lbHint" class="q-sub"></span></b>
+    <span class="q-sub" id="lbLack" role="status"></span>
     <button class="btn quit" id="btnQuit" type="button">やめる</button><button class="snd"></button>
     <button class="btn tc-big" id="btnStart" type="button" disabled>出発！</button></div>
   <div class="tc-grid" id="groups" style="grid-template-columns:repeat(auto-fill,minmax(16em,1fr))"></div>
@@ -116,19 +121,20 @@
 
 </div>
 
-<script src="firebase-config.js?v=20261204140000"></script>
+<script src="firebase-config.js?v=20261204150000"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script type="module">
 import { signIn, db, ref, set, get, update, remove, onValue, serverNow, shuffle, mountSetPicker,
-         decryptSet, prepareQuestion, maskOf, $, showScreen, confetti, qrSvg, loadQEdits, applyQEdits, setIdOf, loadQStatOf } from './lib.js?v=20261204140000';
+         decryptSet, prepareQuestion, maskOf, $, showScreen, confetti, qrSvg, loadQEdits, applyQEdits, setIdOf, loadQStatOf } from './lib.js?v=20261204150000';
 import { onChildAdded, onChildChanged, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { fiscalYear } from './quest.js?v=20261204140000';
-import { TOWN, TOWN_DEFAULT, TOWN_MAX, townStart, JOBS, heroImg, statsOf, unitOf, addExp, bossSp, bossTitle, zkMerge, migrateChar, battleBg, LV_MAX, OBLION, OB_FORMS, obNext, obFirst, obTitle, oblionImg, REWARD, ELEM,
-         unitById, unitsOf, advMap, townName, goldOf, isCarry, storyOpen, storyBoss, storyOb, storyEnding, titleOf } from './rikaria-data.js?v=20261204140000';
-import { makeRoomDriver } from './rikaria-room.js?v=20261204140000';
-import * as E from './rikaria-engine.js?v=20261204140000';
-import { el, esc, drawField, moveField, cameraOf, ovban, MAP, spiritHtml } from './rikaria-view.js?v=20261204140000';
-import { bgm, sfx, preload, wireSoundButtons } from './sound.js?v=20261204140000';
+import { fiscalYear } from './quest.js?v=20261204150000';
+import { TOWN, TOWN_DEFAULT, TOWN_MAX, townStart, JOBS, heroImg, statsOf, unitOf, addExp, bossSp, bossTitle, zkMerge, migrateChar, battleBg, LV_MAX, OBLION, OB_FORMS, obNext, obFirst, obTitle, oblionImg, REWARD, ELEM, DIFF, diffOf, QDIFF,
+         unitById, unitsOf, advMap, townName, goldOf, isCarry, storyOpen, storyBoss, storyOb, storyEnding, titleOf } from './rikaria-data.js?v=20261204150000';
+import { makeRoomDriver } from './rikaria-room.js?v=20261204150000';
+import * as E from './rikaria-engine.js?v=20261204150000';
+import { el, esc, drawField, moveField, cameraOf, ovban, MAP, spiritHtml } from './rikaria-view.js?v=20261204150000';
+import { makePool, lackOf, loadHard } from './hardq.js?v=20261204150000';
+import { bgm, sfx, preload, wireSoundButtons } from './sound.js?v=20261204150000';
 
 wireSoundButtons(); preload(['r-title']); MUS = 'r-title'; bgm('r-title');   /* リカリアの曲（2026-11-16）。部屋作りと待機は r-title、冒険中は r-battle */
 var TS = { '.sv': 'timestamp' };
@@ -155,27 +161,45 @@ function num(sid) { return Number(String(sid || '').split('-')[2]) || 0; }
     var all = await (await fetch('questions/index.json', { cache: 'no-cache' })).json();
     SETS = all.filter(function (s) { return !(s.types && s.types.text); });
     try { $('pw').value = sessionStorage.getItem('qraft.pw') || ''; } catch (e) {}
-    try { var last = JSON.parse(localStorage.getItem('qraft.rikaria.last') || '{}'); if (last.g) $('selG').value = last.g; if (last.c) $('selC').value = last.c; if (last.t) document.querySelectorAll('#segTime button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === String(last.t)); }); if (last.m) { document.querySelectorAll('#segMode button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === last.m); }); modeUi(); } (last.sets || []).forEach(function (f) { if (SETS.some(function (s) { return s.file === f; })) picked[f] = true; }); if (last.u && unitById(last.u).id === last.u && unitById(last.u).g === Number($('selG').value)) selUnit = last.u; } catch (e) {}
+    try { var last = JSON.parse(localStorage.getItem('qraft.rikaria.last') || '{}'); if (last.g) $('selG').value = last.g; if (last.c) $('selC').value = last.c; if (last.t) document.querySelectorAll('#segTime button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === String(last.t)); }); if (last.m) { document.querySelectorAll('#segMode button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === last.m); }); modeUi(); } (last.sets || []).forEach(function (f) { if (SETS.some(function (s) { return s.file === f; })) picked[f] = true; }); setMapG(Number($('selG').value));
+      if (last.u && unitById(last.u).id === last.u) { selUnit = last.u; setMapG(unitById(last.u).g); }
+      segSet('segDf', last.df); segSet('segQd', last.qd); segSet('segSrc', last.src); } catch (e) {}
+    HARD = await loadHard(); dfUi();
     mountPicker(); drawMap();
     $('selClear').onclick = function () { Object.keys(picked).forEach(function (k) { delete picked[k]; }); picker.render(); updateSel(); };
-    $('selG').onchange = function () { selUnit = ''; mountPicker(); showTown(); }; $('selC').onchange = showTown; showTown();
+    $('selG').onchange = function () { selUnit = ''; setMapG(Number($('selG').value)); mountPicker(); showTown(); }; $('selC').onchange = showTown; showTown();
     $('selUnit').onchange = function () { pickUnit($('selUnit').value); };
+    $('segMap').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { mapG = Number(b.dataset.v); drawMap(); } });
+    $('segSrc').addEventListener('click', function () { setTimeout(function () { mountPicker(); drawMap(); }, 0); });
+    ['segDf', 'segQd'].forEach(function (k) { $(k).addEventListener('click', function () { setTimeout(function () { dfUi(); updateSel(); }, 0); }); });
     $('segMode').addEventListener('click', function () { setTimeout(modeUi, 0); });
     $('segSem').addEventListener('click', function () { setTimeout(function () { fillOb(null); }, 0); });
   } catch (e) { setupErr(e.message); $('btnCreate').disabled = true; }
 })();
 /* ------------------------------------------------------------ 冒険の地図で単元をえらぶ（霧＝まだボスを倒していない・旗＝クリア） */
+var mapG = 1, HARD = null;   /* mapG＝地図に出す学年（クラスの学年とは別。ほかの学年の単元にも行ける。2026-12-04） */
+function segSet(id, v) { var bs = document.querySelectorAll('#' + id + ' button'); if (v == null || !Array.prototype.some.call(bs, function (b) { return b.dataset.v === String(v); })) return; bs.forEach(function (b) { b.classList.toggle('on', b.dataset.v === String(v)); }); }
+function setMapG(g) { mapG = g; segSet('segMap', g); }
+function dfUi() { var d = diffOf(segVal('segDf')); $('dfNote').textContent = 'HP ' + d.hp + '倍・攻撃 ' + (d.dp ? '約' : '') + d.hit + '倍' + (d.dp ? '（班の防具が強いほど、もっと上がる）' : '') + (d.rw > 1 ? '・経験値とゴールド ' + d.rw + '倍' : '') + (d === DIFF.oni ? '。ボス戦では半分くらいの班が全滅します' : ''); }
+/* 問題の難しさ：選んだセットの、一問一答と難問の数 */
+function qdUi() {
+  var qd = segVal('segQd'), h = 0, n = 0;
+  if (!HARD) { $('qdNote').textContent = qd ? '難問の表を読めないので、選んだまま出します' : ''; return; }
+  Object.keys(picked).forEach(function (f) { var s = SETS.filter(function (x) { return x.file === f; })[0]; if (!s) return; n += s.count; h += (HARD[setIdOf(f)] || []).length; });
+  var t = n ? '一問一答 ' + (n - h) + '問・難問 ' + h + '問' : '';
+  if (n && qd) { var lack = lackOf(n - h, h, QDIFF[qd].r); t = (QDIFF[qd].r ? '難問' + QDIFF[qd].r * 10 + '割　' : '一問一答だけ　') + t + (lack ? '　⚠ ' + lack : ''); }
+  $('qdNote').textContent = t;
+}
 var selUnit = '';   /* えらんだ単元の id（空＝まだ。そのときは最初に選んだセットの単元） */
 function mountPicker() {
-  var u = selUnit ? unitById(selUnit) : null;
+  var u = selUnit && segVal('segSrc') === 'unit' ? unitById(selUnit) : null;
   var sets = u ? SETS.filter(function (x) { return x.unit === u.unit && (!x.grade || x.grade === u.g); }) : SETS;
   if (!sets.length) sets = SETS;   /* その単元の問題セットがまだ無いときは、ぜんぶ出す */
   picker = mountSetPicker($('picker'), { sets: sets, key: function (x) { return x.file; }, picked: picked, onChange: updateSel }); updateSel();
 }
-function pickUnit(id) { selUnit = id && unitById(id).id === id ? id : ''; mountPicker(); drawMap(); }
+function pickUnit(id) { selUnit = id && unitById(id).id === id ? id : ''; if (selUnit) setMapG(unitById(selUnit).g); mountPicker(); drawMap(); }
 function drawMap() {
-  var g = Number($('selG').value), M = advMap(g), us = unitsOf(g), areas = CLSV.areas || {}, box = $('amMap');
-  if (selUnit && !us.some(function (u) { return u.id === selUnit; })) selUnit = '';
+  var g = mapG, M = advMap(g), us = unitsOf(g), areas = CLSV.areas || {}, box = $('amMap');
   box.style.aspectRatio = M.ratio; box.style.backgroundImage = 'url(' + M.img + ')';
   var done = function (u) { return !!(areas[u.id] && areas[u.id].done); };
   var h = us.map(function (u) { var p = M.at[u.id]; return done(u) ? '' : '<div class="am-fog" style="left:' + p[0] + '%;top:' + (p[1] - 3) + '%"></div>'; }).join('');
@@ -188,9 +212,10 @@ function drawMap() {
   box.innerHTML = h;
   box.querySelectorAll('.am-node').forEach(function (b) { b.onclick = function () { pickUnit(b.dataset.u); }; });
   var sel = $('selUnit'); sel.textContent = ''; opt(sel, '', '（地図でえらぶ）');
-  us.forEach(function (u) { opt(sel, u.id, u.unit + '：' + u.area + (done(u) ? '（クリア）' : '（霧の中）')); }); sel.value = selUnit;
+  us.forEach(function (u) { opt(sel, u.id, u.unit + '：' + u.area + (done(u) ? '（クリア）' : '（霧の中）')); }); if (selUnit && !us.some(function (u) { return u.id === selUnit; })) { var ou = unitById(selUnit); opt(sel, ou.id, ou.g + '年 ' + ou.unit + '：' + ou.area); }
+  sel.value = selUnit;
   var su = selUnit ? unitById(selUnit) : null;
-  $('amNote').textContent = su ? 'ダンジョン：' + su.area + '（' + su.unit + '）。下に、この単元の問題セットが出ています。' : '場所を押すと、その単元がダンジョンになります（押さないときは、最初に選んだセットの単元）。';
+  $('amNote').textContent = su ? 'ダンジョン：' + su.area + '（' + (su.g !== Number($('selG').value) ? su.g + '年 ' : '') + su.unit + '）。' + (segVal('segSrc') === 'unit' ? '下に、この単元の問題セットが出ています。' : '') + (su.g !== Number($('selG').value) ? 'ほかの学年の単元なので、町は育ちません（旗・ごほうび・称号はもらえます）。' : '') : '場所を押すと、その単元がダンジョンになります（押さないときは、最初に選んだセットの単元）。';
 }
 function curUnit() { var f = firstSet(); return selUnit ? unitById(selUnit) : f ? unitOf(f.grade, f.unit) : null; }
 function firstSet() { var ids = Object.keys(picked); return SETS.filter(function (x) { return x.file === ids[0]; })[0]; }
@@ -200,6 +225,7 @@ function updateSel() {
   $('selBar').classList.toggle('hide', !ids.length);
   var u = curUnit();
   $('selInfo').textContent = '選んだセット：' + ids.length + ' つ・合計 ' + n + ' 問' + (u ? '　ダンジョン：' + u.area + '（' + u.unit + '）' : '');
+  qdUi();
   var chips = $('selChips'); chips.textContent = '';
   ids.forEach(function (k) {
     var s = SETS.filter(function (x) { return x.file === k; })[0]; if (!s) return;
@@ -250,6 +276,7 @@ function modeUi() {
   $('setupNote').textContent = ob ? 'クラス全員で1体のオブリオンと戦います（出題は選んだセットから）。倒せなかったら、HPは次の授業に持ち越します。' : '地図でえらんだ単元が、冒険するダンジョンになります。どこで終わっても、班ごとに続きから始まります。';
 }
 
+function diffLabel() { return '敵 ' + diffOf(S.df).n + (S.qd ? ' ・ 問題 ' + QDIFF[S.qd].n : ''); }
 $('btnCreate').onclick = async function () {
   $('setupErr').classList.add('hide'); $('btnCreate').disabled = true;
   try {
@@ -262,12 +289,14 @@ $('btnCreate').onclick = async function () {
       applyQEdits(setIdOf(files[i]), data.questions, await loadQEdits()).forEach(function (q) { if (q.type !== 'text') POOL.push(q); });
     }
     if (!POOL.length) throw new Error('選択式の問題がありません');
-    try { if (pwv) sessionStorage.setItem('qraft.pw', pwv); localStorage.setItem('qraft.rikaria.last', JSON.stringify({ g: $('selG').value, c: $('selC').value, sets: files, t: segVal('segTime'), m: segVal('segMode'), u: selUnit })); } catch (e) {}
+    try { if (pwv) sessionStorage.setItem('qraft.pw', pwv); localStorage.setItem('qraft.rikaria.last', JSON.stringify({ g: $('selG').value, c: $('selC').value, sets: files, t: segVal('segTime'), m: segVal('segMode'), u: selUnit, df: segVal('segDf'), qd: segVal('segQd'), src: segVal('segSrc') })); } catch (e) {}
+    var qd = segVal('segQd'), lack = '';
+    if (qd) { var H = await loadHard(); if (H) { var mp = makePool(POOL, QDIFF[qd].r, H); POOL = mp.pool; lack = mp.lack; } else { qd = ''; lack = '難問の表を読めないので、選んだまま出します'; } }
     U = curUnit();
     CLS = (await get(ref(db, qpath('classes/' + clsKey())))).val() || {};
     for (var k = 0; k < 20; k++) { pin = String(Math.floor(100000 + Math.random() * 900000)); if (!(await get(ref(db, 'rooms/' + pin + '/hostUid'))).exists()) break; }
     await set(ref(db, 'rooms/' + pin + '/hostUid'), uid);
-    S = { mode: 'rikaria', phase: 'lobby', bg: 'lab', y: YEAR, g: Number($('selG').value), c: Number($('selC').value), unit: U.id, tl: Number(segVal('segTime')), kind: segVal('segMode') };
+    S = { mode: 'rikaria', phase: 'lobby', bg: 'lab', y: YEAR, g: Number($('selG').value), c: Number($('selC').value), unit: U.id, tl: Number(segVal('segTime')), kind: segVal('segMode'), df: segVal('segDf'), qd: qd };
     if (S.kind === 'ob') { S.ob = Number($('selOb').value); S.sem = Number(segVal('segSem')); if (!S.ob) throw new Error('戦う形態をえらんでください'); }
     await set(ref(db, 'rooms/' + pin + '/state'), S);
     /* 待合室のまま先生が閉じたら部屋を終わりにする（残ると生徒の端末が古い部屋に入り直した。2026-12-01） */
@@ -277,7 +306,7 @@ $('btnCreate').onclick = async function () {
     var base = location.href.replace(/rikaria-host\.html.*$/, '');
     $('joinUrl').textContent = base.replace(/^https?:\/\//, '') + 'rikaria-play.html';
     $('pin').textContent = pin.slice(0, 3) + ' ' + pin.slice(3);
-    $('lbSub').textContent = S.g + '年' + S.c + '組 ・ ' + (S.tl / 60) + '分';
+    $('lbSub').textContent = S.g + '年' + S.c + '組 ・ ' + (S.tl / 60) + '分 ・ ' + diffLabel(); $('lbLack').textContent = lack ? '⚠ ' + lack : '';
     $('lbTitle').textContent = S.kind === 'ob' ? '忘却の城：' + OBLION[S.ob - 1].n : U.area + '（' + U.unit + '）';
     var svg = qrSvg(base + 'rikaria-play.html?pin=' + pin); if (svg) $('qr').innerHTML = svg; else $('qrcard').classList.add('hide');
     showScreen('s-lobby'); music('r-title');
@@ -347,15 +376,15 @@ $('btnStart').onclick = async function () {
   if (isOb()) {   /* オブリオン戦：クラスで1体。同じ形態の続きならHPを持ち越す */
     var ob = CLS.ob || {}, mem = ids.map(memOf), avg = mem.reduce(function (a, m) { return a + m.lv; }, 0) / Math.max(1, mem.length);
     var same = ob.k === S.ob && ob.hp > 0 && ob.mx > 0;
-    O = E.newOblion(S.ob, same ? ob.mx : E.obHp(S.ob, ids.length, avg), same ? ob.hp : 0);
+    O = E.newOblion(S.ob, same ? ob.mx : E.obHp(S.ob, ids.length, avg, S.df), same ? ob.hp : 0); O.df = same ? ob.df || 'normal' : S.df;   /* HPは始めたときの強さのまま持ちこす（攻撃は今日の強さ） */
     OBW = same ? Object.assign({}, ob.who || {}) : {};
   }
   for (var n of Object.keys(g)) {
     if (!Number(n)) continue;
-    if (O) { GR[n] = { G: E.newGroup({ unit: U, mem: g[n].map(memOf) }), lead: g[n][0], prog: {}, bossLaps: [], who: {} }; E.startOblion(GR[n].G, O); gp[n] = { lead: g[n][0] }; continue; }
+    if (O) { GR[n] = { G: E.newGroup({ unit: U, diff: S.df, gg: S.g, mem: g[n].map(memOf) }), lead: g[n][0], prog: {}, bossLaps: [], who: {} }; E.startOblion(GR[n].G, O); gp[n] = { lead: g[n][0] }; continue; }
     var prog = (await get(ref(db, progPath(n)))).val() || {};
     var lead = pickLeader(g[n], prog.lead);
-    GR[n] = { G: E.newGroup({ unit: U, lap: prog.lap || 0, fl: prog.fl || 1, keys: prog.keys || 0, wins: prog.wins || 0, mem: g[n].map(memOf), snap: prog.snap || null, hpX: teamHpX(g[n]) }),
+    GR[n] = { G: E.newGroup({ unit: U, diff: S.df, gg: S.g, lap: prog.lap || 0, fl: prog.fl || 1, keys: prog.keys || 0, wins: prog.wins || 0, mem: g[n].map(memOf), snap: prog.snap || null, hpX: teamHpX(g[n]) }),
               lead: lead, prog: prog, bossLaps: [], who: Object.assign({}, prog.who || {}) };
     gp[n] = { lead: lead };
   }
@@ -369,7 +398,7 @@ $('btnStart').onclick = async function () {
   S.phase = 'run'; S.gp = gp; S.ends = endsAt;
   await update(ref(db, 'rooms/' + pin + '/state'), { phase: 'run', gp: gp, ends: endsAt });
   D.listen();
-  $('runSub').textContent = S.g + '年' + S.c + '組'; $('runTitle').textContent = O ? '忘却の城' : U.area;
+  $('runSub').textContent = S.g + '年' + S.c + '組 ・ ' + diffLabel(); $('runTitle').textContent = O ? '忘却の城' : U.area;
   buildGrid(); showScreen('s-run'); sfx('go'); runMusic();
   ids.forEach(function (u) { if (GR[players[u].gp]) D.sendQ(u); });
   loopId = setInterval(loop, 500);
@@ -403,10 +432,10 @@ async function lateJoin() {
     if (P[u] || !players[u].gp) continue;
     P[u] = { n: 0 }; await loadChar(u);
     var n = players[u].gp;
-    if (!GR[n] && O) { GR[n] = { G: E.newGroup({ unit: U, mem: [memOf(u)] }), lead: u, prog: {}, bossLaps: [], who: {} }; E.startOblion(GR[n].G, O); S.gp[n] = { lead: u }; await update(ref(db, 'rooms/' + pin + '/state/gp'), S.gp); buildGrid(); }
+    if (!GR[n] && O) { GR[n] = { G: E.newGroup({ unit: U, diff: S.df, gg: S.g, mem: [memOf(u)] }), lead: u, prog: {}, bossLaps: [], who: {} }; E.startOblion(GR[n].G, O); S.gp[n] = { lead: u }; await update(ref(db, 'rooms/' + pin + '/state/gp'), S.gp); buildGrid(); }
     else if (!GR[n]) {
       var prog = (await get(ref(db, progPath(n)))).val() || {};
-      GR[n] = { G: E.newGroup({ unit: U, lap: prog.lap || 0, fl: prog.fl || 1, keys: prog.keys || 0, wins: prog.wins || 0, mem: [memOf(u)], snap: prog.snap || null, hpX: teamHpX([u]) }), lead: u, prog: prog, bossLaps: [], who: Object.assign({}, prog.who || {}) };
+      GR[n] = { G: E.newGroup({ unit: U, diff: S.df, gg: S.g, lap: prog.lap || 0, fl: prog.fl || 1, keys: prog.keys || 0, wins: prog.wins || 0, mem: [memOf(u)], snap: prog.snap || null, hpX: teamHpX([u]) }), lead: u, prog: prog, bossLaps: [], who: Object.assign({}, prog.who || {}) };
       S.gp[n] = { lead: u }; await update(ref(db, 'rooms/' + pin + '/state/gp'), S.gp); buildGrid();
     } else E.addMember(GR[n].G, memOf(u));
     P[u] = null; D.sendQ(u);
@@ -526,13 +555,15 @@ async function freshChar(sid, ch) {
   if (!c) c = JSON.parse(JSON.stringify(ch));
   delete c.guest; return c;
 }
+if (/emu=1/.test(location.search)) window.__bossWon = function () { GR[Object.keys(GR)[0]].bossLaps.push(0); };   /* 画面テスト用：はじめてボスを倒したことにする */
 async function finish() {
   if (ended) return; ended = true; clearInterval(loopId); clearTimeout(R_END);
   $('btnEnd').disabled = true; $('btnEnd').textContent = '保存しています…';   /* 押したことが分かるように（保存が終わるまで画面が変わらず、押せたのか分からなかった。2026-11-15） */
   var cls = CLS || {}, areas = cls.areas || {}, stage0 = cls.stage != null ? cls.stage : townStart(S.g);
   /* 町が育つのは、その単元のボスをクラスで最初の1班が倒したとき */
   var firstBoss = !O && !(areas[U.id] && areas[U.id].done) && Object.keys(GR).some(function (n) { return GR[n].bossLaps.some(function (l) { return l === 0; }); });
-  var stage1 = firstBoss ? Math.min(TOWN_MAX, stage0 + 1) : stage0;
+  var away = U.g !== S.g;   /* ほかの学年の単元：旗・ごほうび・称号だけ。町は育たない */
+  var stage1 = firstBoss && !away ? Math.min(TOWN_MAX, stage0 + 1) : stage0;
   S.phase = 'saving'; S.tw = { n: cls.town || TOWN_DEFAULT, st: stage1 };   /* tw＝生徒の結果画面の物語に使う（町の名前・段階） */
   await update(ref(db, 'rooms/' + pin + '/state'), { phase: 'saving', tw: S.tw, story: null });
   if (O) return finishOb();
@@ -556,7 +587,7 @@ async function finish() {
       res[u] = r;
     }
   }
-  if (firstBoss) { up[qpath('classes/' + S.g + '-' + S.c + '/stage')] = stage1; up[qpath('classes/' + S.g + '-' + S.c + '/areas/' + U.id + '/done')] = true; }
+  if (firstBoss) { if (!away || cls.stage == null) up[qpath('classes/' + S.g + '-' + S.c + '/stage')] = stage1; up[qpath('classes/' + S.g + '-' + S.c + '/areas/' + U.id + '/done')] = true; }
   if (!cls.town) up[qpath('classes/' + S.g + '-' + S.c + '/town')] = TOWN_DEFAULT;
   if (!firstBoss && cls.stage == null) up[qpath('classes/' + S.g + '-' + S.c + '/stage')] = townStart(S.g);   /* クラス替えのあとは学年の4月の段階から */
   var saveErr = '';
@@ -564,19 +595,19 @@ async function finish() {
   await set(ref(db, 'rooms/' + pin + '/res'), res);
   await update(ref(db, 'rooms/' + pin + '/state'), { phase: 'end' });
   music('r-victory'); showEnd(firstBoss, saveErr);
-  if (firstBoss) story([storyBoss(U, S.tw.n, stage1)]);   /* 単元ボスの場面＋町の様子 */
+  if (firstBoss) story([storyBoss(U, S.tw.n, stage1, away)]);   /* 単元ボスの場面＋町の様子 */
 }
 /* オブリオン戦の保存：クラスの「次の形態・残りHP・参加した人」。倒したら、その形態に一度でも参加した人全員にごほうび */
 function obReward(c2, r) {
-  var lvUp = addExp(c2, REWARD.ob.exp), gd = goldOf('ob', S.g); c2.gold = (c2.gold || 0) + gd;   /* 学年の倍率（1年100・2年190・3年300）。クラスの学年で決まる */
+  var rw = diffOf(O.df).rw, ox = Math.round(REWARD.ob.exp * rw), lvUp = addExp(c2, ox), gd = Math.round(goldOf('ob', S.g) * rw); c2.gold = (c2.gold || 0) + gd;   /* 学年の倍率（1年100・2年190・3年300）。クラスの学年で決まる */
   c2.sp = (c2.sp || 0) + REWARD.ob.sp; c2.spt = (c2.spt || 0) + REWARD.ob.sp;
   c2.ttl = Object.assign({}, c2.ttl || {}); c2.ttl['ob' + O.k] = obTitle(O.k);
-  if (r) { r.ttl = obTitle(O.k); r.sp = (r.sp || 0) + REWARD.ob.sp + lvUp; r.up = (r.up || 0) + lvUp; r.lv = c2.lv; r.exp += REWARD.ob.exp; r.gold += gd; }
+  if (r) { r.ttl = obTitle(O.k); r.sp = (r.sp || 0) + REWARD.ob.sp + lvUp; r.up = (r.up || 0) + lvUp; r.lv = c2.lv; r.exp += ox; r.gold += gd; }
 }
 async function finishOb() {
   var up = {}, res = {}, ck = qpath('classes/' + S.g + '-' + S.c), done = O.hp <= 0, today = {};
   Object.keys(GR).forEach(function (n) { GR[n].G.order.forEach(function (u) { if (players[u]) { OBW[players[u].sid] = true; today[players[u].sid] = true; } }); });
-  up[ck + '/ob'] = done ? { k: obNext(O.k, S.sem), hp: 0, mx: 0, who: {}, sem: S.sem, t: TS } : { k: O.k, hp: Math.max(1, Math.round(O.hp)), mx: O.mx, who: OBW, sem: S.sem, t: TS };
+  up[ck + '/ob'] = done ? { k: obNext(O.k, S.sem), hp: 0, mx: 0, who: {}, sem: S.sem, t: TS } : { k: O.k, hp: Math.max(1, Math.round(O.hp)), mx: O.mx, who: OBW, sem: S.sem, df: O.df, t: TS };
   if (done) up[ck + '/obDone/' + O.k] = true;
   if (!(CLS || {}).town) up[ck + '/town'] = TOWN_DEFAULT;
   for (var n of Object.keys(GR)) {
@@ -607,7 +638,7 @@ async function finishOb() {
   var box = $('endGroups'); box.textContent = '';
   $('endTitle').textContent = done ? O.n + ' を封じた！' : '今日の戦いおわり';
   if (done) confetti($('conf'), 60);
-  var c = el('div', 'gp-card'); c.appendChild(el('b', '', done ? '🎉 クラスでたおした！　参加した ' + Object.keys(OBW).length + '人に ごほうび（' + goldOf('ob', S.g) + 'G・SP +' + REWARD.ob.sp + '・称号「' + obTitle(O.k) + '」）' : '残りHP ' + Math.ceil(100 * O.hp / O.mx) + '%　次の授業で続きから'));
+  var c = el('div', 'gp-card'); c.appendChild(el('b', '', done ? '🎉 クラスでたおした！　参加した ' + Object.keys(OBW).length + '人に ごほうび（' + Math.round(goldOf('ob', S.g) * diffOf(O.df).rw) + 'G・SP +' + REWARD.ob.sp + '・称号「' + obTitle(O.k) + '」）' : '残りHP ' + Math.ceil(100 * O.hp / O.mx) + '%　次の授業で続きから'));
   box.appendChild(c);
   box.style.gridTemplateColumns = 'minmax(0, 44em)'; box.style.justifyContent = 'center';   /* 1枚だけなので、まん中に */
   $('endNote').textContent = saveErr || (done ? (obNext(O.k, S.sem) ? '次の学期末は「' + OBLION[obNext(O.k, S.sem) - 1].n + '」です。' : '9つの形態を、すべて封じました。') : 'オブリオンのHPと、参加した人を保存しました。');

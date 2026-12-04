@@ -265,10 +265,11 @@ test('冒険の地図：学年ごとに4単元の場所があり、絵の中に�
 });
 
 /* ---------------- 試算：正答率70%・1問6〜14秒・5人班（技も使う） */
-function sim(kind, rate, runs = 200) {
+function sim(kind, rate, runs = 200) { let r = 0; return simG(() => E.newGroup({ unit: D.UNITS[r++ % 12], mem: team(12) }), kind, rate, runs); }
+function simG(make, kind, rate, runs) {
   let tsum = 0, wipes = 0;
   for (let r = 0; r < runs; r++) {
-    const G = E.newGroup({ unit: D.UNITS[r % 12], mem: team(12) }); E.startBattle(G, kind);
+    const G = make(); E.startBattle(G, kind);
     const next = {}; G.order.forEach(id => { next[id] = 2 + Math.random() * 6; });
     let t = 0;
     while (G.ph === 'battle' && t < 900) {
@@ -503,4 +504,41 @@ test('精霊界の扉：火→水→風→土で4回、敵全体', () => {
   const G = solo1('summoner', { u: 16 }); G.ev.length = 0; assert.ok(E.skill(G, 'u0', 16));
   const h = G.ev.filter(e => e.t === 'hit' && e.who === 'u0'); assert.equal(h.length, 4 * G.foes.length);
   assert.equal(h.filter(e => e.weak).length, G.foes.length, '1体につき1回は苦手');
+});
+
+/* ---------------- チーム戦の難易度（2026-12-04） */
+test('敵の強さ：ふつうは前と同じ。HP・攻撃・強い攻撃・毒・ごほうびに効く', () => {
+  const mk = (diff) => { const G = E.newGroup({ unit: D.UNITS[0], mem: team(30), diff }); G.mobs = []; E.startBattle(G, 'boss'); return G; };
+  const n = mk('normal'), none = mk(undefined), oni = mk('oni'), ez = mk('easy');
+  assert.equal(n.foes[0].mx, none.foes[0].mx); assert.equal(n.hitX, 1); assert.equal(n.dfHp, 1);
+  assert.equal(oni.foes[0].mx, Math.round(D.N.hp.boss * 5 * 2.5)); assert.ok(ez.foes[0].mx < n.foes[0].mx && ez.hitX === .7);
+  const big = (diff) => { const G = mk(diff); G.foes[0].hp = G.foes[0].mx * .3; G.foes[0].charged = true; G.foes[0].chg = .5; G.summoned = true; G.foes[0].sk = null; const m = G.mem.u1; m.hp = m.mx = 1000; G.order.forEach(i => { G.mem[i].hp = G.mem[i].mx = 1000; }); E.step(G, .5); return 1000 - m.hp; };
+  assert.ok(big('oni') > big('normal') * 1.5 && big('easy') < big('normal'));
+  const psn = (diff) => { const G = mk(diff); const m = G.mem.u1; m.psn = 10; G.foes[0].stun = 99; E.step(G, 2); return m.mx - m.hp; };
+  assert.equal(psn('normal'), 1); assert.ok(psn('oni') >= 2);
+  const rw = (diff) => { const G = mk(diff); G.mem.u0.rw.exp = 100; G.mem.u0.rw.gold = 50; return E.results(G).u0; };
+  assert.deepEqual([rw('normal').exp, rw('hard').exp, rw('oni').exp, rw('oni').gold], [100, 120, 150, 75]);
+  assert.ok(Math.abs(E.obHp(1, 20, 30, 'oni') - E.obHp(1, 20, 30) * 2.5) <= 2);
+});
+test('敵の強さ：鬼は、防具が育った班ほど攻撃が上がる。途中で変えたら続きのHPは割合を保つ', () => {
+  const hx = (o) => E.newGroup({ unit: D.UNITS[0], diff: 'oni', mem: JOBS6.map((j, i) => { const s = D.statsOf(Object.assign({ j }, o), true); return { id: 'u' + i, j, lv: o.lv, def: s.def, mhp: s.mhp, cut: s.cut }; }) }).hitX;
+  const a = hx({ lv: 30, eq: { w: 'w4', a: 'a4' } }), b = hx({ lv: 100, eq: { w: 'w6', a: 'a6' }, up: { a: 5 } });
+  assert.ok(Math.abs(a - 2.5) < .1 && b > 5);
+  const G = E.newGroup({ unit: D.UNITS[0], mem: team(30), diff: 'normal' }); E.startBattle(G, 'boss'); G.foes[0].hp = Math.round(G.foes[0].mx / 2);
+  const snap = JSON.parse(JSON.stringify(E.snapshot(G)));
+  const same = E.newGroup({ unit: D.UNITS[0], mem: team(30), diff: 'normal', snap }), up = E.newGroup({ unit: D.UNITS[0], mem: team(30), diff: 'oni', snap });
+  assert.equal(same.foes[0].hp, G.foes[0].hp); assert.equal(up.foes[0].mx, Math.round(G.foes[0].mx * 2.5)); assert.ok(Math.abs(up.foes[0].hp / up.foes[0].mx - .5) < .01);
+  delete snap.dx; assert.equal(E.newGroup({ unit: D.UNITS[0], mem: team(30), snap }).foes[0].hp, G.foes[0].hp);   // 前からある続きの記録
+});
+test('ほかの学年の単元でも、ゴールドはクラスの学年の額', () => {
+  const G = E.newGroup({ unit: D.UNITS.find(u => u.g === 1), gg: 3, mem: team(30) }); G.mobs = []; E.startBattle(G, 'guard'); G.foes[0].hp = 1; G.foes.forEach(f => { f.barrier = false; }); E.answer(G, 'u0', true);
+  assert.equal(E.results(G).u0.gold, D.goldOf('guard', 3));
+});
+/* 試算：正答率70%・5人班。鬼のボスは、どの段階の班でも3〜9割が全滅する */
+test('敵の強さの試算：鬼のボスは本当に全滅しうる・かんたんとふつうはほぼ全滅しない', () => {
+  const ST = [['Lv30 装備4段目', { lv: 30, t: 4 }], ['Lv60 装備6段目', { lv: 60, t: 6 }], ['Lv100 6段目＋5', { lv: 100, t: 6, up: 5 }], ['Lv100 昇格・技最大', { lv: 100, t: 6, up: 5, pr: 1, sr: 1 }]];
+  const mem = (o) => JOBS6.map((j, i) => { const c = { j, lv: o.lv, eq: { w: 'w' + o.t, a: 'a' + o.t }, up: o.up ? { w: o.up, a: o.up } : {}, pr: o.pr, sr: o.sr ? Object.fromEntries(D.JOBS[j].sk.map((_, k) => [k, 2])) : {} }, s = D.statsOf(c, true); return { id: 'u' + i, name: i, j, lv: o.lv, atk: s.atk, def: s.def, mhp: s.mhp, cut: s.cut, healX: s.healX, crit: s.crit, mmp: s.mmp, sr: c.sr, pr: o.pr }; });
+  const out = {};
+  for (const [n, o] of ST) { out[n] = {}; for (const df of Object.keys(D.DIFF)) { const r = simG(() => E.newGroup({ unit: D.UNITS[Math.floor(Math.random() * 12)], mem: mem(o), hpX: E.partyHpX(o.lv), diff: df }), 'boss', .7, 80); out[n][D.DIFF[df].n] = r.wipe + '%（' + r.sec + '秒）'; if (df === 'oni') assert.ok(r.wipe >= 20 && r.wipe <= 95, n + ' 鬼 ' + r.wipe); if (df === 'easy' || df === 'normal') assert.ok(r.wipe <= 8, n + df + r.wipe); } }
+  console.table(out);
 });

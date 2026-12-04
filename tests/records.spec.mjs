@@ -122,7 +122,7 @@ test('ひとりで冒険：答えた結果が記録になり、記録画面に�
 // 問題の一覧からテスト範囲を作る（問題タブ。2026-11-17）：セットをえらび、1問外して保存 → { n, u, s, x } で入る・一覧表に「nセット・m問」
 test('記録画面：問題の一覧からテスト範囲を作る（1問外す）', async ({ browser }) => {
   const errs = [];
-  await rest('DELETE', `quest/${Y}/ranges`);
+  await rest('DELETE', `quest/${Y}/ranges/1`);
   const t = await (await browser.newContext({ viewport: { width: 1366, height: 800 } })).newPage();
   t.on('pageerror', e => errs.push('T ' + e));
   await asTeacher(t);
@@ -130,6 +130,7 @@ test('記録画面：問題の一覧からテスト範囲を作る（1問外す�
   await t.locator('#qsub button', { hasText: 'テスト範囲をつくる' }).click();
   await expect(t.locator('#q-edit')).toBeHidden();
   await expect(t.locator('#mkSave')).toBeDisabled();
+  await t.locator('#mkTo').selectOption('1');   // 出す学年はタブとは別にえらぶ（2026-12-04）
   await t.locator('#mkG button', { hasText: '3年' }).click();
   await t.locator('#mkKw').fill('塩化銅水溶液の電気分解');
   const row = t.locator('.mksrow', { has: t.locator('.mkshead[data-id="06147353"]') });
@@ -139,7 +140,7 @@ test('記録画面：問題の一覧からテスト範囲を作る（1問外す�
   await expect(row.locator('.mkqs label').first()).toBeVisible({ timeout: 15000 });
   const nq = await row.locator('.mkqs label').count();
   await row.locator('.mkqs input').nth(1).uncheck();
-  await expect(t.locator('#mkCnt')).toHaveText(`1セット・${nq - 1}問`);
+  await expect(t.locator('#mkCnt')).toHaveText(`1セット・${nq - 1}問（3年 1）`);
   await expect(t.locator('#mkU .mkpill.on')).toHaveText('すべて');
   await expect(t.locator('#mkU')).toContainText('（1）');
   // もう1セット（外さない）：単元の「この単元を全部」は使わず、題名でさがして足す
@@ -153,7 +154,7 @@ test('記録画面：問題の一覧からテスト範囲を作る（1問外す�
   if (SHOT) await t.screenshot({ path: SHOT + '/rec-4-mkrange.png' });
   await t.locator('#mkSave').click();
   await expect(t.locator('#mkMsg')).toContainText('つくりました', { timeout: 15000 });
-  const v = await rest('GET', `quest/${Y}/ranges/3`), r = Object.values(v)[0];
+  const v = await rest('GET', `quest/${Y}/ranges/1`), r = Object.values(v)[0];
   expect(r.n).toBe('てすと期末'); expect(Object.keys(r.s)).toEqual(['06147353']); expect(Object.keys(r.u).length).toBe(1);
   expect(Object.keys(r.x)).toEqual(['06147353']); expect(r.x['06147353'][1]).toBe(true); expect(r.x['06147353'][0] == null).toBe(true);
   await expect(t.locator('#tblRangeMk')).toContainText(`1セット・${nq - 1}問`);
@@ -167,15 +168,15 @@ test('記録画面：問題の一覧からテスト範囲を作る（1問外す�
   // 選び直す：上の一覧に戻る → 外した問題を戻して上書き → 同じ範囲が1つのまま、外した問題なし（2026-11-24）
   await t.locator('#tblRangeMk [data-rpick]').first().click();
   await expect(t.locator('#mkSave')).toHaveText('このテスト範囲を上書きする'); await expect(t.locator('#mkName')).toHaveValue('てすと期末');
-  await expect(t.locator('#mkCnt')).toHaveText(`1セット・${nq - 1}問`);
+  await expect(t.locator('#mkCnt')).toHaveText(`1セット・${nq - 1}問（3年 1）`);
   const row2 = t.locator('.mksrow', { has: t.locator('.mkshead[data-id="06147353"]') });
   if (!(await row2.locator('.mkqs label').count())) await row2.locator('[data-open]').click();   /* さっき開いたままなら、そのまま */
   await expect(row2.locator('.mkqs label').first()).toBeVisible({ timeout: 15000 });
   await row2.locator('.mkqs input').nth(1).check();
-  await expect(t.locator('#mkCnt')).toHaveText(`1セット・${nq}問`);
+  await expect(t.locator('#mkCnt')).toHaveText(`1セット・${nq}問（3年 1）`);
   if (SHOT) await t.screenshot({ path: SHOT + '/rec-4c-rangepick.png' });
   await t.locator('#mkSave').click(); await expect(t.locator('#mkMsg')).toContainText('上書きしました', { timeout: 15000 });
-  const v2 = await rest('GET', `quest/${Y}/ranges/3`); expect(Object.keys(v2).length).toBe(1); expect(Object.values(v2)[0].x == null).toBe(true);
+  const v2 = await rest('GET', `quest/${Y}/ranges/1`); expect(Object.keys(v2).length).toBe(1); expect(Object.values(v2)[0].x == null).toBe(true);
   await expect(t.locator('#mkSave')).toHaveText('このセットでテスト範囲をつくる');
   // 学期・テストのボタンで名前が入る。手で書くとボタンの選びは外れる（2026-11-17）
   await t.locator('#mkTerm button', { hasText: '2学期' }).click(); await t.locator('#mkExam button', { hasText: '期末' }).click();

@@ -80,6 +80,7 @@
   .qsub { display:flex; gap:.4em; margin:.2em 0 .8em; }
   .mkpill { border:1px solid #c9c0ea; background:#fff; color:#221a44; border-radius:999px; padding:.25em .9em; font-weight:800; }
   .mkpill.on { background:#4320b0; color:#fff; border-color:#4320b0; }
+  .exgu { display:grid; grid-template-columns:repeat(auto-fill,minmax(19em,1fr)); gap:0 .8em; padding:.2em .8em .5em; } .exgu label { display:flex; gap:.5em; align-items:center; min-height:2.4em; } .exgu small { margin-left:auto; color:#5a5470; white-space:nowrap; } .exu { font-weight:900; padding:.4em .8em 0; }
   .mkbar { display:flex; flex-wrap:wrap; gap:.5em; align-items:center; margin-bottom:.6em; font-weight:600; }
   .mklist { max-height:calc(100vh - 22em); min-height:14em; overflow:auto; background:#fff; border:1px solid #ddd6f3; border-radius:.6em; }
   .mkuh { position:sticky; top:0; background:#4320b0; color:#fff; padding:.3em .8em; font-weight:900; display:flex; gap:.6em; align-items:center; z-index:1; }
@@ -165,7 +166,7 @@
 </section>
 <!-- ============================================================ 問題 -->
 <section role="tabpanel" id="p-q" aria-labelledby="tab-q" hidden>
-  <div class="qsub" id="qsub"><button type="button" class="mkpill on" data-qs="edit" aria-pressed="true">問題を見る・直す</button><button type="button" class="mkpill" data-qs="mk" aria-pressed="false">テスト範囲をつくる</button></div>
+  <div class="qsub" id="qsub"><button type="button" class="mkpill on" data-qs="edit" aria-pressed="true">問題を見る・直す</button><button type="button" class="mkpill" data-qs="mk" aria-pressed="false">テスト範囲をつくる</button><button type="button" class="mkpill" data-qs="ex" aria-pressed="false">受験の塔の範囲</button></div>
   <div id="q-edit">
   <div class="note">問題をえらぶと、問題文・選択肢（✓が正解）・解説・図を見られます。「直す」で、問題文・選択肢・正解・解説を直せます。直したものは<b>すぐに</b>家庭練習・クラシック・リカリア・ひとりで冒険・なかまと冒険に出ます（もとの問題データは変わりません。あとでまとめて原本に書きもどします）。
     <div id="edSum"></div></div>
@@ -174,9 +175,16 @@
     <div id="qView"><div class="note">左の一覧から問題セットをえらんでください。</div></div>
   </div>
   </div>
+  <!-- 受験の塔の範囲（3年。章ごとにチェック。2026-12-04） -->
+  <div id="q-ex" hidden>
+    <div class="note" style="margin-bottom:.8em">3年生の「ひとりで冒険」の受験の塔に出す章にチェックを付けます（<b>習った所まで</b>）。授業が進んだら、章を足して保存します。保存していない間は、1・2年の全部が出ます。「難問」は、計算・実験の考察・説明をえらぶ問題です。</div>
+    <div class="mklist" id="exList" style="min-height:0;max-height:calc(100vh - 24em)">読み込み中…</div>
+    <div style="overflow:auto"><table id="exTbl" style="margin:.6em 0"></table></div>
+    <div class="mktray"><span id="exState"></span><button type="button" class="save" id="exSave">この範囲を保存する</button><button type="button" id="exReset">保存を消す（1・2年の全部にもどす）</button><span id="exMsg" role="status"></span></div>
+  </div>
   <!-- テスト範囲を、問題の一覧から作る（2026-11-17） -->
   <div id="q-mk" hidden>
-    <div class="note" style="margin-bottom:.8em">テストに出したい問題セットにチェックを付けて、名前を決めると、テスト範囲になります。「中を見る」で、入れたくない問題のチェックを外せます。作った範囲は、生徒の「ひとりで冒険 → テスト範囲」に名前で出ます。単元や章をまとめて入れるときは、見出しの「この単元を全部」「この章を全部」を押します。</div>
+    <div class="note" style="margin-bottom:.8em">テストに出したい問題セットにチェックを付けて、名前を決めると、テスト範囲になります。「中を見る」で、入れたくない問題のチェックを外せます。作った範囲は、生徒の「ひとりで冒険 → テスト範囲」に名前で出ます。単元や章をまとめて入れるときは、見出しの「この単元を全部」「この章を全部」を押します。学年のタブを切りかえても、えらんだセットは残ります（1〜3年をまぜて1つの範囲にできます）。どの学年の生徒に出すかは、下の「出す学年」でえらびます。</div>
     <div class="mkbar">学年
       <span id="mkG"><button type="button" class="mkpill" data-g="1">1年</button> <button type="button" class="mkpill" data-g="2">2年</button> <button type="button" class="mkpill" data-g="3">3年</button></span>
       <input type="text" id="mkKw" placeholder="題名でさがす（例：期末対策）" aria-label="題名でさがす" style="flex:1;min-width:10em">
@@ -239,9 +247,11 @@
 
 <script src="firebase-config.js"></script>
 <script type="module">
-import { loadHomeSets, signIn, db, ref, set, get, remove, loadQEdits, mountSetPicker, zoomImage } from './lib.js?v=20261204140000';
-import { fiscalYear, makeCode } from './quest.js?v=20261204140000';
-import { gotList, UNITS, LV_MAX, JOBS, expToNext, statsOf, weaponName, armorName, ITEMS, learned, rankOf, heroImg, migrateChar, upName, zkCount, ZK_N, uraName, extraTitles, czkOf } from './rikaria-data.js?v=20261204140000';
+import { loadHomeSets, signIn, db, ref, set, get, remove, loadQEdits, mountSetPicker, zoomImage } from './lib.js?v=20261204150000';
+import { EX, EX_ID, chKey, exChapters, exSets, exCount, exLack } from './exam-tower.js?v=20261204150000';
+import { loadHard } from './hardq.js?v=20261204150000';
+import { fiscalYear, makeCode } from './quest.js?v=20261204150000';
+import { gotList, UNITS, LV_MAX, JOBS, expToNext, statsOf, weaponName, armorName, ITEMS, learned, rankOf, heroImg, migrateChar, upName, zkCount, ZK_N, uraName, extraTitles, czkOf } from './rikaria-data.js?v=20261204150000';
 var $ = function (id) { return document.getElementById(id); };
 var uid = null, rows = [], titles = {}, open = {}, HS = [];
 
@@ -570,7 +580,7 @@ async function qEditAt(sid, i) {
 /* 作った範囲の表（問題タブ） */
 async function rangeTable(g, tbl, msg) {
   var v = {};
-  try { v = (await get(ref(db, 'quest/' + QY + '/ranges/' + g))).val() || {}; } catch (e) { msg.textContent = '読めませんでした: ' + e.message; }
+  try { v = (await get(ref(db, 'quest/' + QY + '/ranges/' + g))).val() || {}; delete v[EX_ID]; } catch (e) { msg.textContent = '読めませんでした: ' + e.message; }
   var h = '<tr><th>名前</th><th>単元</th><th>出す問題</th><th></th></tr>';
   Object.keys(v).forEach(function (id) {
     var us = Object.keys(v[id].u || {}).map(function (k) { var u = UNITS.filter(function (x) { return x.id === k; })[0]; return u ? u.g + '年 ' + u.unit : k; });
@@ -596,7 +606,7 @@ function loadRanges() {
 var MK = { g: 2, u: '', pick: {}, off: {}, open: {}, qs: {} };
 /* 作った範囲を選び直す（2026-11-24）：上の一覧に、その範囲のセット・外した問題・名前を戻す。保存すると同じ範囲を上書きする */
 function mkEditStart(g, id, r) {
-  MK.edit = { g: g, id: id }; MK.pick = {}; MK.off = {};
+  MK.init = true; MK.edit = { g: g, id: id }; MK.pick = {}; MK.off = {};
   Object.keys(r.s || {}).forEach(function (k) { MK.pick[k] = true; });
   Object.keys(r.x || {}).forEach(function (k) { MK.off[k] = {}; var x = r.x[k]; Object.keys(x).forEach(function (i) { if (x[i]) MK.off[k][i] = true; }); });
   var f = HS.filter(function (h) { return MK.pick[h.id]; })[0]; if (f) MK.g = f.grade;
@@ -636,8 +646,9 @@ function mkDraw() {
   });
   var box = $('mkList'), top = box.scrollTop;
   box.innerHTML = h || '<div style="padding:1em">あてはまるセットがありません</div>'; box.scrollTop = top;
-  var ps = mkPicked(), n = ps.reduce(function (a, s) { return a + mkN(s); }, 0), og = ps.filter(function (s) { return s.grade !== G; }).length;
-  $('mkCnt').textContent = ps.length + 'セット・' + n + '問' + (og ? '（ほかの学年の ' + og + 'セットをふくむ）' : '');
+  var ps = mkPicked(), n = ps.reduce(function (a, s) { return a + mkN(s); }, 0);
+  var by = [1, 2, 3].map(function (g) { return [g, ps.filter(function (s) { return s.grade === g; }).length]; }).filter(function (x) { return x[1]; });
+  $('mkCnt').textContent = ps.length + 'セット・' + n + '問' + (by.length ? '（' + by.map(function (x) { return x[0] + '年 ' + x[1]; }).join('・') + '）' : '');
   $('mkSave').disabled = !ps.length;
 }
 $('mkList').onclick = async function (e) {
@@ -662,7 +673,7 @@ $('mkList').onclick = async function (e) {
   }
   var hd = t.closest('.mkshead'); if (hd) { var id = hd.dataset.id; if (MK.pick[id]) { delete MK.pick[id]; delete MK.off[id]; } else MK.pick[id] = true; mkDraw(); }
 };
-$('mkG').onclick = function (e) { var b = e.target.closest('.mkpill'); if (!b) return; MK.g = +b.dataset.g; MK.u = ''; $('mkTo').value = String(MK.g); mkDraw(); loadRanges(); };
+$('mkG').onclick = function (e) { var b = e.target.closest('.mkpill'); if (!b) return; MK.g = +b.dataset.g; MK.u = ''; mkDraw(); };   /* 学年のタブは一覧を切りかえるだけ。出す学年（mkTo）は変えない＝学年をまぜられる（2026-12-04） */
 $('mkU').onclick = function (e) { var b = e.target.closest('.mkpill'); if (!b) return; MK.u = b.dataset.u; mkDraw(); };
 $('mkKw').oninput = mkDraw; $('mkOnly').onchange = mkDraw; $('mkTo').onchange = loadRanges;
 /* 学期・テストのボタン：押すと名前に入る（同じものをもう一度押すと外す）。名前を手で書いたら、ボタンの選び状態は外す */
@@ -702,12 +713,59 @@ $('mkSave').onclick = async function () {
     $('mkSave').disabled = false;
   }
 };
+/* ------------------------------------------------------------ 受験の塔の範囲（2026-12-04）。保存は quest/<年度>/ranges/3/juken = { n, u, s }。テスト範囲の一覧には出さない */
+var EXT = { c: null, saved: false, H: null };
+async function exOpen() {
+  $('exMsg').textContent = ''; EXT.H = await loadHard() || {};
+  try { var v = (await get(ref(db, 'quest/' + QY + '/ranges/3/' + EX_ID))).val(); EXT.saved = !!v; EXT.c = exChapters(HS, v); exTabDraw(); $('exSave').disabled = false; }
+  catch (e) { $('exMsg').textContent = '読めませんでした: ' + e.message; $('exSave').disabled = true; }
+}
+function exOn() { return HS.filter(function (s) { return EXT.c[chKey(s)]; }); }
+function exTabDraw() {
+  var h = '';
+  [1, 2, 3].forEach(function (gr) {
+    h += '<div class="mkuh">' + gr + '年<button type="button" data-exall="' + gr + '">' + gr + '年を全部</button><button type="button" data-exnone="' + gr + '" style="margin-left:.8em">' + gr + '年を全部はずす</button></div>';
+    var G = HS.filter(function (s) { return s.grade === gr; }), us = []; G.forEach(function (s) { if (us.indexOf(s.unit) < 0) us.push(s.unit); });
+    us.forEach(function (un) {
+      var ks = []; h += '<div class="exu">' + esc(un) + '</div><div class="exgu">';
+      G.filter(function (s) { return s.unit === un; }).forEach(function (s) { if (ks.indexOf(chKey(s)) < 0) ks.push(chKey(s)); });
+      ks.forEach(function (k) {
+        var ss = HS.filter(function (s) { return chKey(s) === k; }), c = exCount(ss, EXT.H);
+        h += '<label><input type="checkbox" data-exk="' + esc(k) + '"' + (EXT.c[k] ? ' checked' : '') + '><span>' + esc(ss[0].chapter || '章なし') + '</span><small>' + (c.n + c.h) + '問（難問 ' + c.h + '）</small></label>';
+      });
+      h += '</div>';
+    });
+  });
+  var box = $('exList'), top = box.scrollTop; box.innerHTML = h; box.scrollTop = top;
+  var on = exOn(), t = '<tr><th>塔</th><th>一問一答</th><th>難問</th><th>むずかしい（8割）にしたとき</th></tr>';
+  EX.forEach(function (x) { var ss = on.filter(function (s) { return !x.f || s.field === x.f; }), c = exCount(ss, EXT.H); t += '<tr><td>' + x.n + '</td><td>' + c.n + '</td><td>' + c.h + '</td><td>' + (exLack(ss, EXT.H, 'hard') || (c.n + c.h ? '足りています' : '問題がありません')) + '</td></tr>'; });
+  $('exTbl').innerHTML = t;
+  $('exState').textContent = EXT.saved ? '保存した範囲を出しています' : 'まだ保存していません（1・2年の全部が出ます）';
+  $('exSave').disabled = !on.length; $('exReset').hidden = !EXT.saved;
+}
+$('exList').onclick = function (e) {
+  var t = e.target, gr = t.dataset.exall || t.dataset.exnone; if (!gr) return;
+  HS.forEach(function (s) { if (s.grade === +gr) { if (t.dataset.exall) EXT.c[chKey(s)] = true; else delete EXT.c[chKey(s)]; } }); exTabDraw();
+};
+$('exList').onchange = function (e) { var k = e.target.dataset.exk; if (!k) return; if (e.target.checked) EXT.c[k] = true; else delete EXT.c[k]; $('exMsg').textContent = ''; exTabDraw(); var b = $('exList').querySelector('[data-exk="' + CSS.escape(k) + '"]'); if (b) b.focus({ preventScroll: true }); };
+$('exSave').onclick = async function () {
+  var rv = { n: '受験の塔', u: {}, s: {} };
+  exOn().forEach(function (s) { rv.s[s.id] = true; var t = UNITS.filter(function (k) { return k.g === s.grade && k.unit === s.unit; })[0]; if (t) rv.u[t.id] = true; });
+  if (!Object.keys(rv.u).length) rv.u[UNITS[0].id] = true;   /* u は、ルールで1つ以上いる（塔では使わない） */
+  $('exSave').disabled = true; $('exMsg').textContent = '保存しています…';
+  try { await set(ref(db, 'quest/' + QY + '/ranges/3/' + EX_ID), rv); EXT.saved = true; $('exMsg').textContent = '保存しました。生徒は、次に入り直したときから新しい範囲になります'; } catch (e) { $('exMsg').textContent = '保存できませんでした: ' + e.message; }
+  exTabDraw();
+};
+$('exReset').onclick = async function () {
+  if (!confirm('保存した範囲を消して、1・2年の全部にもどしますか？')) return;
+  try { await remove(ref(db, 'quest/' + QY + '/ranges/3/' + EX_ID)); EXT.saved = false; EXT.c = exChapters(HS, null); exTabDraw(); $('exMsg').textContent = '1・2年の全部にもどしました'; } catch (e) { $('exMsg').textContent = '消せませんでした: ' + e.message; }
+};
 /* 問題タブの中の切りかえ（見る・直す／テスト範囲をつくる） */
 $('qsub').onclick = function (e) {
-  var b = e.target.closest('.mkpill'); if (!b) return; var mk = b.dataset.qs === 'mk';
+  var b = e.target.closest('.mkpill'); if (!b) return; var mk = b.dataset.qs === 'mk', exT = b.dataset.qs === 'ex';
   $('qsub').querySelectorAll('.mkpill').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
-  $('q-edit').hidden = mk; $('q-mk').hidden = !mk;
-  if (mk) { $('mkTo').value = String(MK.g); mkDraw(); loadRanges(); }
+  $('q-edit').hidden = mk || exT; $('q-mk').hidden = !mk; $('q-ex').hidden = !exT; if (exT) exOpen();
+  if (mk) { if (!MK.init) { MK.init = true; $('mkTo').value = String(MK.g); } mkDraw(); loadRanges(); }
 };
 
 
