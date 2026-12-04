@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>リカリア チーム戦（先生）</title>
 <link rel="icon" type="image/png" href="img/favicon-32.png">
-<link rel="stylesheet" href="theme.css?v=20261204150000">
-<link rel="stylesheet" href="quest.css?v=20261204150000">
-<link rel="stylesheet" href="rikaria.css?v=20261204150000">
+<link rel="stylesheet" href="theme.css?v=20261204180000">
+<link rel="stylesheet" href="quest.css?v=20261204180000">
+<link rel="stylesheet" href="rikaria.css?v=20261204180000">
 <style>
   #app { background:url(img/rikaria/title-bg.webp) center/cover no-repeat, #1d1648; }
   .q-bg-r { background:rgba(10,6,36,.6); }
@@ -90,9 +90,9 @@
   </div>
   <div class="panel"><span class="q-sub">① このアドレスを開く：</span> <b id="joinUrl"></b>　<span class="q-sub">② 参加コード・出席番号・班を入れる　③ 技をえらんで準備OK</span></div>
   <div class="row"><b class="grow">👥 <span id="pcount">0</span>人が参加中　<span id="lbHint" class="q-sub"></span></b>
-    <span class="q-sub" id="lbLack" role="status"></span>
     <button class="btn quit" id="btnQuit" type="button">やめる</button><button class="snd"></button>
     <button class="btn tc-big" id="btnStart" type="button" disabled>出発！</button></div>
+  <div class="q-sub" id="lbLack" role="status"></div>
   <div class="tc-grid" id="groups" style="grid-template-columns:repeat(auto-fill,minmax(16em,1fr))"></div>
 </section>
 
@@ -121,20 +121,20 @@
 
 </div>
 
-<script src="firebase-config.js?v=20261204150000"></script>
+<script src="firebase-config.js?v=20261204180000"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script type="module">
 import { signIn, db, ref, set, get, update, remove, onValue, serverNow, shuffle, mountSetPicker,
-         decryptSet, prepareQuestion, maskOf, $, showScreen, confetti, qrSvg, loadQEdits, applyQEdits, setIdOf, loadQStatOf } from './lib.js?v=20261204150000';
+         decryptSet, prepareQuestion, maskOf, $, showScreen, confetti, qrSvg, loadQEdits, applyQEdits, setIdOf, loadQStatOf } from './lib.js?v=20261204180000';
 import { onChildAdded, onChildChanged, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { fiscalYear } from './quest.js?v=20261204150000';
+import { fiscalYear } from './quest.js?v=20261204180000';
 import { TOWN, TOWN_DEFAULT, TOWN_MAX, townStart, JOBS, heroImg, statsOf, unitOf, addExp, bossSp, bossTitle, zkMerge, migrateChar, battleBg, LV_MAX, OBLION, OB_FORMS, obNext, obFirst, obTitle, oblionImg, REWARD, ELEM, DIFF, diffOf, QDIFF,
-         unitById, unitsOf, advMap, townName, goldOf, isCarry, storyOpen, storyBoss, storyOb, storyEnding, titleOf } from './rikaria-data.js?v=20261204150000';
-import { makeRoomDriver } from './rikaria-room.js?v=20261204150000';
-import * as E from './rikaria-engine.js?v=20261204150000';
-import { el, esc, drawField, moveField, cameraOf, ovban, MAP, spiritHtml } from './rikaria-view.js?v=20261204150000';
-import { makePool, lackOf, loadHard } from './hardq.js?v=20261204150000';
-import { bgm, sfx, preload, wireSoundButtons } from './sound.js?v=20261204150000';
+         unitById, unitsOf, advMap, townName, goldOf, isCarry, storyOpen, storyBoss, storyOb, storyEnding, titleOf } from './rikaria-data.js?v=20261204180000';
+import { makeRoomDriver } from './rikaria-room.js?v=20261204180000';
+import * as E from './rikaria-engine.js?v=20261204180000';
+import { el, esc, drawField, moveField, cameraOf, ovban, MAP, spiritHtml } from './rikaria-view.js?v=20261204180000';
+import { makePool, lackOf, loadHard } from './hardq.js?v=20261204180000';
+import { bgm, sfx, preload, wireSoundButtons } from './sound.js?v=20261204180000';
 
 wireSoundButtons(); preload(['r-title']); MUS = 'r-title'; bgm('r-title');   /* リカリアの曲（2026-11-16）。部屋作りと待機は r-title、冒険中は r-battle */
 var TS = { '.sv': 'timestamp' };
@@ -307,7 +307,7 @@ $('btnCreate').onclick = async function () {
     $('joinUrl').textContent = base.replace(/^https?:\/\//, '') + 'rikaria-play.html';
     $('pin').textContent = pin.slice(0, 3) + ' ' + pin.slice(3);
     $('lbSub').textContent = S.g + '年' + S.c + '組 ・ ' + (S.tl / 60) + '分 ・ ' + diffLabel(); $('lbLack').textContent = lack ? '⚠ ' + lack : '';
-    $('lbTitle').textContent = S.kind === 'ob' ? '忘却の城：' + OBLION[S.ob - 1].n : U.area + '（' + U.unit + '）';
+    $('lbTitle').textContent = S.kind === 'ob' ? '忘却の城：' + OBLION[S.ob - 1].n : U.area + '（' + (U.g !== S.g ? U.g + '年 ' : '') + U.unit + '）';
     var svg = qrSvg(base + 'rikaria-play.html?pin=' + pin); if (svg) $('qr').innerHTML = svg; else $('qrcard').classList.add('hide');
     showScreen('s-lobby'); music('r-title');
     window.addEventListener('beforeunload', function (e) { if (!ended && S.phase === 'run') { e.preventDefault(); e.returnValue = ''; } });

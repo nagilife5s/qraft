@@ -78,7 +78,7 @@ test('5階のダンジョン：鍵・扉・階段・深い階の記録・5階の
   await clearFloor(p);
   await stepInto(p, goal.x, goal.y);
   await expect.poll(async () => (await dg(p)).fl).toBe(2);
-  await expect.poll(async () => ((await rest('GET', `quest/${Y}/chars/2-3-9`)).df || {}).life).toBe(2);
+  await expect.poll(async () => ((await rest('GET', `quest/${Y}/chars/2-3-9`)).df || {}).life, { timeout: 45000 }).toBe(2);
   // 町にもどって入り直すと、2階から（1階からも選べる）
   await p.locator('#goHome').click(); await expect(p.locator('#s-town.dg-on')).toHaveCount(0);
   await goLife(p);
@@ -101,7 +101,7 @@ test('5階のダンジョン：鍵・扉・階段・深い階の記録・5階の
     await expect.poll(async () => (await dg(p)).fl).toBe(fl + 1);
   }
   d = await dg(p); expect(d.need).toBe(2); expect(d.items[0].k).toBe('boss');
-  await expect.poll(async () => (await rest('GET', `quest/${Y}/chars/2-3-9`)).df.life).toBe(5);
+  await expect.poll(async () => (await rest('GET', `quest/${Y}/chars/2-3-9`)).df.life, { timeout: 45000 }).toBe(5);
   // 5階：ボスはその単元の絵
   const bsrc = await p.locator('.dg-boss img').getAttribute('src');
   expect(bsrc).toBe('img/rikaria/enemy/life-boss.webp');

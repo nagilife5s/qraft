@@ -18,11 +18,11 @@ async function teacher(browser) {
   await rest('PUT', 'admins/' + (await id.textContent()).trim(), true);
   await t.reload(); await expect(t.locator('#body')).toBeVisible({ timeout: 15000 }); return t;
 }
-async function student(browser, g, c, n, ch, phone) {
+async function student(browser, g, c, n, ch, phone, url = 'quest.html?emu=1&tower=1') {
   const s = `${g}-${c}-${n}`, key = 'abcd' + g + n;
   await rest('PUT', `quest/${Y}/keys/${s}`, key); await rest('DELETE', `quest/${Y}/owners/${s}`);
   await rest('PUT', `quest/${Y}/chars/${s}`, Object.assign({ n: 'とうのこ', j: 'warrior', lk: 'a', lv: 40, exp: 0, gold: 500, sp: 39, spt: 39 }, ch));
-  const p = await newPage(browser, phone); await p.goto('quest.html?emu=1');
+  const p = await newPage(browser, phone); await p.goto(url);
   await p.locator(`#segG button[data-v="${g}"]`).click(); await p.locator('#segC button', { hasText: String(c) }).first().click();
   await p.locator('#nums button', { hasText: new RegExp('^' + n + '$') }).click();
   await p.locator('input[aria-label="合言葉"]').fill(key); await p.getByRole('button', { name: 'OK' }).click();
@@ -71,7 +71,7 @@ test('A・D ほかの学年のダンジョンと難易度：地図・待合室�
   await t.locator('#segDf').scrollIntoViewIfNeeded(); await shot(t, 'D-select');
   await t.locator('#segMap').scrollIntoViewIfNeeded(); await shot(t, 'A-map');
   await t.locator('#btnCreate').click(); await expect(t.locator('#s-lobby')).toBeVisible({ timeout: 20000 });
-  await expect(t.locator('#lbSub')).toContainText('鬼'); await shot(t, 'D-lobby');
+  await expect(t.locator('#lbSub')).toContainText('鬼'); await expect(t.locator('#lbTitle')).toContainText('1年 物質'); await shot(t, 'D-lobby');
   const last = await t.evaluate(() => JSON.parse(localStorage.getItem('qraft.rikaria.last'))); expect([last.df, last.qd]).toEqual(['oni', 'hard']);
   const pin = (await t.locator('#pin').textContent()).replace(/\s/g, '');
   const p = await newPage(browser); await p.goto('rikaria-play.html?emu=1&pin=' + pin);
@@ -96,6 +96,12 @@ test('A・D ほかの学年のダンジョンと難易度：地図・待合室�
   expect(t.errs.concat(p.errs, q.errs)).toEqual([]);
 });
 
+test('受験の塔はいまは隠す：3年の地図に入口が出ない', async ({ browser }) => {
+  const p = await student(browser, 3, 6, 14, {}, false, 'quest.html?emu=1');
+  await p.locator('#goMenu').click(); await p.getByRole('button', { name: '地図' }).click(); await p.locator('#wmTabs button[data-v="3"]').click();
+  await expect(p.locator('#wmMap .wm-node').first()).toBeVisible(); await expect(p.locator('[data-wm="tower"]')).toHaveCount(0);
+});
+
 test('C 受験の塔の範囲（先生）：章ごとにチェックして保存。テスト範囲には出ない', async ({ browser }) => {
   await rest('DELETE', `quest/${Y}/ranges/3/juken`);
   const t = await teacher(browser);
@@ -103,7 +109,8 @@ test('C 受験の塔の範囲（先生）：章ごとにチェックして保存
   await expect(t.locator('#exState')).toContainText('まだ保存していません', { timeout: 15000 });
   const n12 = await t.locator('[data-exk^="1|"], [data-exk^="2|"]').count();
   await expect(t.locator('#exList input:checked')).toHaveCount(n12);
-  await t.locator('[data-exk^="3|イオン|第1章"]').check(); await expect(t.locator('#exTbl tr')).toHaveCount(6); await shot(t, 'C-teacher');
+  await t.locator('[data-exk^="3|イオン|第1章"]').check(); await expect(t.locator('#exState')).toContainText('変更があります');
+  await t.locator('#qsub button', { hasText: '問題を見る・直す' }).click(); await t.locator('#qsub button', { hasText: '受験の塔の範囲' }).click(); await expect(t.locator('[data-exk^="3|イオン|第1章"]')).toBeChecked(); await expect(t.locator('#exTbl tr')).toHaveCount(6); await shot(t, 'C-teacher');
   await t.locator('#exSave').click(); await expect(t.locator('#exMsg')).toContainText('保存しました', { timeout: 15000 });
   const r = await rest('GET', `quest/${Y}/ranges/3/juken`); expect(r.n).toBe('受験の塔'); expect(Object.keys(r.s).length).toBeGreaterThan(200);
   await t.locator('#qsub button', { hasText: 'テスト範囲をつくる' }).click(); await t.locator('#mkTo').selectOption('3');
@@ -137,6 +144,7 @@ test('C 受験の塔（生徒）：強さと難しさを別々にえらぶ・割
   const g = p.locator('#s-battle'); await p.getByRole('button', { name: 'わかった！' }).click(); await expect(g).toContainText('鬼'); await p.waitForTimeout(800); await shot(p, 'C-battle');
   const oni = await p.evaluate(() => window.__ex());
   await p.evaluate(() => window.__winNow()); await expect(p.locator('#cmd')).toContainText('物理の塔（敵 鬼 ・ 問題 むずかしい）を制覇した', { timeout: 40000 }); await shot(p, 'C-win');
+  await expect.poll(async () => { const x = await rest('GET', `quest/${Y}/chars/3-6-12`); return x.exp > 0 || x.lv > 40; }, { timeout: 45000 }).toBe(true);   // 保存は後ろで書く（2026-12-04）
   const c = await rest('GET', `quest/${Y}/chars/3-6-12`);
   for (const k of ['bc', 'df', 'uf', 'ub', 'zk', 'mt', 'cd']) expect(c[k], k).toBeUndefined();
   expect(c.exp > 0 || c.lv > 40).toBe(true);
@@ -144,7 +152,7 @@ test('C 受験の塔（生徒）：強さと難しさを別々にえらぶ・割
   // ふつうは別の進み（1階から）。かんたんは一問一答だけ。鬼より敵が弱い
   await p.getByRole('button', { name: 'フィールドにもどる' }).click(); await p.waitForTimeout(500);
   await p.evaluate(() => document.getElementById('fdMsg').classList.add('hide'));
-  await p.locator('#goHome').click(); await tower(p); await expect(p.locator('#wmSide')).toContainText('制覇した'); await pick(p, 'df:easy'); await pick(p, 'q:easy'); await expect(p.locator('#wmSide')).toContainText('まだのぼっていない');
+  await p.locator('#goHome').click(); await p.evaluate(() => window.__gateOut()); await expect(p.locator('#wmTabs button.on')).toHaveText('3年'); await expect(p.locator('#exGo')).toBeVisible(); await p.locator('#wmBack').click(); await tower(p); await expect(p.locator('#wmSide')).toContainText('制覇した！'); await pick(p, 'df:easy'); await pick(p, 'q:easy'); await expect(p.locator('#wmSide')).toContainText('まだのぼっていない');
   await p.locator('#exGo').click(); await expect(p.locator('#fdTimer')).toContainText('かんたん 1階');
   await expect.poll(async () => (await p.evaluate(() => window.__ex())).n || 0, { timeout: 30000 }).toBeGreaterThan(20);
   await p.evaluate(() => window.__bossBattle()); await expect(p.locator('#s-battle')).toBeVisible({ timeout: 15000 }); await p.waitForTimeout(500);

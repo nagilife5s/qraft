@@ -6,8 +6,8 @@
 <title>Qraft クエスト（ひとりで冒険）</title>
 <link rel="icon" type="image/png" href="img/favicon-32.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="theme.css?v=20261204150000">
-<link rel="stylesheet" href="quest.css?v=20261204150000">
+<link rel="stylesheet" href="theme.css?v=20261204180000">
+<link rel="stylesheet" href="quest.css?v=20261204180000">
 <style>
   .hud-btns { display:flex; gap:.4em; }
   .hud-btns .btn { font-size:.85em; padding:.35em .9em; }
@@ -71,7 +71,7 @@
   .sk-wrap .skills:focus-visible { outline:.15em solid #ffd23f; outline-offset:.2em; }
   .sk-more { position:absolute; left:0; right:1em; bottom:0; padding:2.2em 0 .3em; text-align:center; font-weight:900; color:#ffe27a; pointer-events:none; background:linear-gradient(transparent, rgba(20,12,50,.95) 60%); transition:opacity .2s; }
   .sk-more.off { opacity:0; }
-  /* rikaria.css の窓・メニューの行（quest.css?v=20261204150000 と混ぜないよう .gm-bg の中だけ） */
+  /* rikaria.css の窓・メニューの行（quest.css?v=20261204180000 と混ぜないよう .gm-bg の中だけ） */
 .gm-bg .cur { position:absolute; top:50%; width:.62em; height:.95em; margin-top:-.475em; opacity:0; pointer-events:none;
   background:linear-gradient(135deg, #ffffff, #7ff0ff 40%, #1fb6e8 75%, #1a6fc0); clip-path:polygon(50% 0, 100% 50%, 50% 100%, 0 50%); filter:drop-shadow(0 0 .3em #35e0ff) drop-shadow(0 0 .15em #fff); }
 .gm-bg .win { position:relative; width:min(34em, 94%); margin-top:1.4em; background:rgba(10,12,44,.86); border:.18em solid #fff; border-radius:.7em; box-shadow:0 0 0 .22em rgba(10,12,44,.86), 0 .8em 2em rgba(0,0,0,.55); padding:1.5em .9em .8em; }
@@ -162,7 +162,7 @@
         <div class="row" style="gap:.4em;margin-top:.2em"><span class="lbl">HP</span><div class="bar hp" style="width:7em"><i id="hudHp"></i><b id="hudHpT"></b></div></div></div>
       <span class="pill" id="hudGold"></span>
     </div>
-    <div class="hud-btns"><button class="btn ghost hide" id="goHome">町へもどる</button><button class="btn totitle" id="goMenu" type="button" aria-haspopup="dialog">メニュー</button></div>
+    <div class="hud-btns"><span class="sv-dot hide" id="svDot" role="status" title="記録を後ろで保存しています。そのまま進めてよい">💾 保存中</span><button class="btn ghost hide" id="goHome">町へもどる</button><button class="btn totitle" id="goMenu" type="button" aria-haspopup="dialog">メニュー</button></div>
   </div>
   <div class="fd-wrap"><div class="fd-map" id="map"></div></div>
   <canvas class="dg-mini" id="dgMini" aria-hidden="true"></canvas>
@@ -232,27 +232,29 @@
 
 </div>
 
-<script src="firebase-config.js?v=20261204150000"></script>
+<script src="firebase-config.js?v=20261204180000"></script>
 <script type="module">
-import { bgm, preload } from './sound.js?v=20261204150000';
-import { dungeonArt, autoTorches } from './dungeon-art.js?v=20261204150000';
-import { townArt } from './town-art.js?v=20261204150000';
-import { dgBuild, DG_FLOORS } from './dungeon5.js?v=20261204150000';
-import { loadHomeSets, signIn, db, ref, set, get, $, el, showScreen, shuffle, prepareQuestion, maskOf, isMaskCorrect, nextQ, requeueQ, isTextCorrect, mountSetPicker, loadQEdits, applyQEdits, makeAdvLog, makeQStat, weakQueue, qstOf } from './lib.js?v=20261204150000';
+import { bgm, preload } from './sound.js?v=20261204180000';
+import { dungeonArt, autoTorches } from './dungeon-art.js?v=20261204180000';
+import { townArt } from './town-art.js?v=20261204180000';
+import { dgBuild, DG_FLOORS } from './dungeon5.js?v=20261204180000';
+import { loadHomeSets, signIn, db, ref, set, get, $, el, showScreen, shuffle, prepareQuestion, maskOf, isMaskCorrect, nextQ, requeueQ, isTextCorrect, mountSetPicker, loadQEdits, applyQEdits, makeAdvLog, makeQStat, weakQueue, qstOf } from './lib.js?v=20261204180000';
 import { addExp, expToNext, migrateChar, newChar, JOBS as RJOBS, JOB_KEYS, LEARN, RANK_POW, RANK_SEC, LOAD_N, ELEMS, ELEM, UNITS,
          heroImg, fieldImg, skillName, rankOf, rankCost, canRankUp, rankUp, spUsed, loadoutOf, weakOf, statsOf, unitOf, zakoImg, bossImg, battleBg, gearImg, itemImg, iconHtml,
          UP_PRICE, UP_MAX, upOf, canSmith, upName, zkAdd, zkBit, zkHas, zkCount, zkList, ZK_N, zkTitle, URA, uraName, uraTitle, extraTitles, unitsOf,
          upPrice, MS, msClaim, UBB_GOLD, ubBetter, uraPerfectTitle, czkOf, czkTitle, rollZako, zakoOf, RARE, skillFx, elemFx, ATK_FX,
-         PRO_SK, PRO_LV, PROMO, PRO_X, jobLabel, canPromote, skGot, skShown, hidGot, HID_SK, HID_LV, MASTER, mtAdd, mtHas, mtOf, masterTitle, masterCount, titleOf, udOpen, udX, UD_NEED, UD_FLOORS, advMap } from './rikaria-data.js?v=20261204150000';
-import { fxImg } from './rikaria-view.js?v=20261204150000';
-import { CARDS, CD_UNITS, CD_GOLD, cdN, cdHas, cdCount, cdAdd, cdRoll, cdBonusDue, cdTitle, cdTitles } from './rikaria-cards.js?v=20261204150000';
-import { EX, EX_ID, EX_FLOORS, exOf, exDf, exSets, exCount, exLack, exPick, exRate, exFloor, exDone, exSave } from './exam-tower.js?v=20261204150000';
-import { loadHard, makePool } from './hardq.js?v=20261204150000';
-import { DIFF, QDIFF } from './rikaria-data.js?v=20261204150000';
+         PRO_SK, PRO_LV, PROMO, PRO_X, jobLabel, canPromote, skGot, skShown, hidGot, HID_SK, HID_LV, MASTER, mtAdd, mtHas, mtOf, masterTitle, masterCount, titleOf, udOpen, udX, UD_NEED, UD_FLOORS, advMap } from './rikaria-data.js?v=20261204180000';
+import { fxImg } from './rikaria-view.js?v=20261204180000';
+import { CARDS, CD_UNITS, CD_GOLD, cdN, cdHas, cdCount, cdAdd, cdRoll, cdBonusDue, cdTitle, cdTitles } from './rikaria-cards.js?v=20261204180000';
+import { EX, EX_ID, EX_FLOORS, exOf, exDf, exSets, exCount, exLack, exPick, exRate, exFloor, exDone, exSave } from './exam-tower.js?v=20261204180000';
+import { loadHard, makePool } from './hardq.js?v=20261204180000';
+import { DIFF, QDIFF } from './rikaria-data.js?v=20261204180000';
 import { fiscalYear, ENEMIES, TOWN, TOWN_DEFAULT,
          weaponList, armorList, weaponName, armorName, TOWN_MAX, soloDayCap, dayNo, ITEMS, ITEM_KEYS, FACS, RESPEC_COST, JOBCHG_GOLD, ensureOwner, battleGuide,
-         soloMult, soloReward, soloEnemyHp, soloBossHp, soloEnemyAtkX, BOSS, cmdImg, placeFacNpcs } from './quest.js?v=20261204150000';
+         soloMult, soloReward, soloEnemyHp, soloBossHp, soloEnemyAtkX, BOSS, cmdImg, placeFacNpcs } from './quest.js?v=20261204180000';
 
+/* 受験の塔は、新しいエリアとして作り直すので入口を出さない（本人 2026-12-04）。コードは残す。画面テストだけ ?emu=1&tower=1 で出す */
+var EX_ON = /emu=1/.test(location.search) && /[?&]tower=1/.test(location.search);
 var EXR = null, EXS = { t: 'phys', df: 'normal', q: 'normal' }, HARDJ = null;   /* 受験の塔：先生の範囲・えらんだもの・難問の一覧 */
 var Y = fiscalYear(), me = { g: 0, c: 0, n: 0 }, sid = '', ch = null, CLS = {}, SETS = [], AREAS = [], look = 'a', job = 'mage';
 var curArea = null, HP = 0, MP = 0, RANGES = {};
@@ -340,7 +342,9 @@ async function login() {
   buildAreas();
   if (!ch) return makeScreen();
   if (migrateChar(ch)) { delete ch.u; if (!(await saveChar())) return; }   /* 第1版のキャラを移す（振っていたポイントは返る） */
-  lastWrite = Date.now();   /* 前の書き込みから20秒あける決まりがあるので、読みこんだ時点から数える */
+  /* 前の書き込みから20秒あける決まり：サーバーにある最後の書き込みの時刻（u）から数える。読みこんだ時刻からは数えない（2026-12-04） */
+  try { var off = (await get(ref(db, '.info/serverTimeOffset'))).val() || 0; lastWrite = Math.max(lastWrite, Math.min(Date.now(), (ch.u || 0) - off)); }   /* 第1版を移して書いたばかりなら、その時刻を残す */ catch (e) { lastWrite = Date.now(); }
+  sqRestore();
   enterTown();
   afterLoad();
 }
@@ -348,11 +352,11 @@ async function login() {
 async function afterLoad() { var got = await claimMs(); if (got.length) say(msMsg(got)); hidCheck(); await syncCzk(); }
 /* ------------------------------------------------------------ レベルの節目（2026-11-20）
  * Lv90・100・110・120・150・200 に届くと、称号（ms から作る）と SP・ゴールド（学年×）。1回の保存で1つずつ（ルールの mstone と同じ形） */
-async function claimMs() {
+async function claimMs(bg) {
   var got = [];
   for (var i = 0; i < MS.length; i++) {
     var back = clone(ch), m = msClaim(ch, me.g); if (!m) break;
-    if (!(await saveChar())) { ch = back; break; }
+    var pr = saveChar(); if (!bg && !(await pr)) { ch = back; break; }   /* bg：戦闘のあと。待たずに列に入れる */
     got.push(m);
   }
   if (got.length) drawHud();
@@ -406,14 +410,52 @@ $('btnMake').onclick = async function () {
  *   ・買い物は、値段の分だけゴールドが減っていること。レベル・経験値は変えない
  * 報酬は、20秒たっていなければ待ってから保存し、だめなら少し待って2回までやり直す。
  */
-async function saveChar(gain) {
-  var c = Object.assign({}, ch); delete c.sk; c.u = { '.sv': 'timestamp' };
-  for (var i = 0; i < 3; i++) {
-    if (gain) { var w = lastWrite + 21000 - Date.now(); if (w > 0) await new Promise(function (r) { setTimeout(r, w); }); }
-    try { await set(ref(db, 'quest/' + Y + '/chars/' + sid), c); lastWrite = Date.now(); return true; }
-    catch (e) { if (!gain) break; lastWrite = Date.now(); }
+/* 保存の列（2026-12-04）：戦闘のあとに画面を止めないため、保存は列に入れて後ろで順に書く。
+ * 1件＝その時点のキャラ全体。前の件との差は、その1回の変化だけなので、ルールの形（報酬・買い物など）にそのまま合う。
+ * 列は端末にも残す（sqKey）。保存の前に閉じても、次に開いたとき、サーバーが同じ状態なら続きを書く */
+var SQ = [], sqRun = false, sqBase = null;
+function sqKey() { return 'qraft.quest.sq.' + Y + '.' + sid; }
+function sqSig(c) { return c ? [c.lv, c.exp, c.gold, c.sp, c.spt, c.gd, c.gg].join('|') : ''; }   /* サーバーの状態が、列を作ったときと同じか見る目印 */
+function sqKeep() {
+  try { if (SQ.length) localStorage.setItem(sqKey(), JSON.stringify({ b: sqSig(sqBase), q: SQ.map(function (e) { return { c: e.c, g: e.g }; }) })); else localStorage.removeItem(sqKey()); } catch (e) {}
+  var d = $('svDot'); if (d) d.classList.toggle('hide', !SQ.length);
+}
+/* 読みこんだときに、前に書けなかった列があれば続きを書く */
+function sqRestore() {
+  sqBase = clone(ch);
+  var k; try { k = JSON.parse(localStorage.getItem(sqKey()) || 'null'); } catch (e) { k = null; }
+  if (!k || !k.q || !k.q.length) return;
+  if (k.b !== sqSig(ch)) { try { localStorage.removeItem(sqKey()); } catch (e) {} return; }   /* ほかの端末で進んだなど。古い列は書かない */
+  SQ = k.q; ch = clone(SQ[SQ.length - 1].c); sqKeep(); sqPump();
+}
+function saveChar(gain) {
+  var c = clone(ch); delete c.sk; delete c.u;
+  var last = SQ[SQ.length - 1];
+  if (!gain && last && !last.g && !last.fly) last.c = c;   /* 報酬でない保存が続いたら、新しいほうだけ書けばよい */
+  else SQ.push(last = { c: c, g: !!gain });
+  sqKeep(); sqPump();
+  return new Promise(function (r) { (last.cb = last.cb || []).push(r); });
+}
+async function sqPump() {
+  if (sqRun) return; sqRun = true;
+  while (SQ.length) {
+    var e = SQ[0], ok = false;
+    for (var i = 0; i < 3 && !ok; i++) {
+      /* 報酬は、前の書き込みから20秒あける決まり（ルール）。待つのは後ろだけで、画面は先へ進む */
+      if (e.g) { var w = lastWrite + 21000 - Date.now(); if (w > 0) await new Promise(function (r) { setTimeout(r, w); }); }
+      e.fly = true;
+      try { await set(ref(db, 'quest/' + Y + '/chars/' + sid), Object.assign({}, e.c, { u: { '.sv': 'timestamp' } })); lastWrite = Date.now(); ok = true; }
+      catch (x) { if (!e.g) break; lastWrite = Date.now(); }
+    }
+    if (ok) { sqBase = e.c; SQ.shift(); sqKeep(); (e.cb || []).forEach(function (r) { r(true); }); continue; }
+    /* 書けなかった：列を捨てて、サーバーにある状態にもどす（そのあとの件も、書けなかった件の上に作ってあるため） */
+    var all = SQ; SQ = []; sqKeep();
+    all.forEach(function (q) { (q.cb || []).forEach(function (r) { r(false); }); });
+    await new Promise(function (r) { setTimeout(r, 0); });   /* 呼んだ側の「もとにもどす」が先に動くので、そのあとで読みなおす */
+    try { var sv = (await get(ref(db, 'quest/' + Y + '/chars/' + sid))).val(); if (sv) { ch = sv; sqBase = clone(sv); HP = Math.min(HP, statsOf(ch).mhp); drawHud(); } } catch (x) {}
+    alert('保存できませんでした。通信を確かめて、もう一度ためしてください。');
   }
-  alert('保存できませんでした。通信を確かめて、もう一度ためしてください。'); return false;
+  sqRun = false;
 }
 
 /* ------------------------------------------------------------ エリア（単元）。1年〜3年の全部の単元（どの学年でも、どの単元にも行ける。2026-11-16） */
@@ -514,7 +556,7 @@ function buildTown(st) {
   if (st < 10) look[4] = 'hut';
   if (st < 11) look[5] = 'castle-ruin'; else if (st < 12) look[5] = 'castle-scaffold';
   NPCS.forEach(function (n) { g[n.y][n.x] = 'N'; });
-  /* 施設の6人（全身の絵）を、それぞれの施設の前に立たせる。行けるマスを減らさない場所だけ（quest.js?v=20261204150000 placeFacNpcs。2026-11-17） */
+  /* 施設の6人（全身の絵）を、それぞれの施設の前に立たせる。行けるマスを減らさない場所だけ（quest.js?v=20261204180000 placeFacNpcs。2026-11-17） */
   var fnpc = placeFacNpcs(g, blds, [16, 11], function (c) { return BLOCK.has(c); }, [4, 11]);
   return { g: g, blds: blds, fountain: [16, 11], dry: st < 4, start: [4, 11], st: st, tiles: tiles, props: props, objs: objs, look: look, fog: st < 2 ? 2 : st < 4 ? 1 : 0, fnpc: fnpc };
 }
@@ -601,7 +643,7 @@ function openField(key, start) {
   $('fdHelp').innerHTML = key === 'town'
     ? '矢印キー（WASD）か、行きたい場所をクリックで移動。<b>右の門</b>から出ると、行くダンジョンをえらべる。<br>' +
       '🛒 建物に入ると<b>買い物</b>ができる（ゴールドを使う）。授業のボスを倒して町が発展すると、<b>品ぞろえが増える</b>。'
-    : '🔑のしるしの<b>魔物</b>を倒して鍵を手に入れ、🚪<b>扉</b>を開け、🪜<b>階段</b>で下へ。5階の奥に<b>ボス</b>。魔物にぶつかると戦闘。町へもどるには右上の「町へもどる」（HPが全回復。次は、たどり着いた一番深い階から）。';
+    : '🔑のしるしの<b>魔物</b>を倒して鍵を手に入れ、🚪<b>扉</b>を開け、🪜<b>階段</b>で' + (isEx() ? '上' : '下') + 'へ。' + dgMax() + '階の奥に<b>ボス</b>。魔物にぶつかると戦闘。町へもどるには右上の「町へもどる」（HPが全回復。次は、たどり着いた一番' + (isEx() ? '上の' : '深い') + '階から）。';
   var fh = $('fdHelp'); fh.style.animation = 'none'; void fh.offsetWidth; fh.style.animation = '';   /* 場所が変わるたびに出し直す */
   if (key === 'area') {
     FD.timers.push(setInterval(wander, 1100));
@@ -778,7 +820,7 @@ window.addEventListener('resize', function () { if ($('s-town').classList.contai
 function gateOut() {
   FD.busy = false; FD.pos = [31, 11];
   var a = curArea || AREAS.filter(function (x) { return x.st === 'now'; })[0];
-  wmG = a ? a.g : me.g; wmSel = a ? a.id : null; wmPick = true;
+  wmG = isEx() ? 3 : a ? a.g : me.g; wmSel = isEx() ? 'tower' : a ? a.id : null; wmPick = true;   /* 塔から出たら塔を選んだ地図（借りている単元の学年にしない） */
   drawWorld(); showScreen('s-world');
 }
 function goArea(a, src) { curArea = Object.assign({}, a, { src: src || { k: 'unit' }, ud: !!(src && src.k === 'ud'), ex: src && src.k === 'ex' ? src : null }); ADV.flush(); ADV.start(advUnit()); FD.mobs = []; FD.dg = null; showScreen('s-town'); setTimeout(function () { openField('area'); poolOf(curArea).catch(function () {}); if (FD.dg.fl > 1) dgRestartAsk(); }); }
@@ -803,7 +845,7 @@ if (/emu=1/.test(location.search)) { window.__refreshClass = refreshClass; windo
   window.__dgDown = function () { dgDown(); };
   window.__mt = function (u) { return { mt: mtOf(ch, u), tb: ch.tb || 0, tc: ch.tc || '', n: masterCount(ch) }; };
   window.__ans = function (u, ok, n) { var got = false; for (var i = 0; i < (n || 1); i++) got = mtAdd(ch, u, ok) || got; return got; };   /* 画面テスト用：単元の問題に答えたことにする */
-  window.__ex = function () { var P = curArea && POOLS[curArea.id + '|' + JSON.stringify(curArea.src)]; return { ex: curArea && curArea.ex, fl: FD.dg && FD.dg.fl, max: dgMax(), n: P && P.n, h: P && P.h, hr: P && P.q.hr, sets: P ? Object.keys(P.q.reduce(function (o, q) { o[q._s] = 1; return o; }, {})) : [], bmax: B && B.max, dmg: B ? foeDmg(statsOf(ch)) : 0, ranges: Object.keys(RANGES) }; };
+  window.__gateOut = gateOut; window.__ex = function () { var P = curArea && POOLS[curArea.id + '|' + JSON.stringify(curArea.src)]; return { ex: curArea && curArea.ex, fl: FD.dg && FD.dg.fl, max: dgMax(), n: P && P.n, h: P && P.h, hr: P && P.q.hr, sets: P ? Object.keys(P.q.reduce(function (o, q) { o[q._s] = 1; return o; }, {})) : [], bmax: B && B.max, dmg: B ? foeDmg(statsOf(ch)) : 0, ranges: Object.keys(RANGES) }; };
   window.__save = function () { return saveChar(); };
   window.__setLv = function (lv) { ch.lv = lv; drawHud(); };
   window.__ch = function () { return clone(ch); }; }   /* 画面テスト用（2026-11-23） */
@@ -1115,8 +1157,8 @@ function drawWorld() {
     h += '<button class="wm-node ' + a.st + (a.id === wmSel ? ' sel' : '') + '" data-wm="' + a.id + '" style="left:' + a.x + '%;top:' + a.y + '%"><i class="wpin"></i><b>' + a.name + '</b><small>' + (a.st === 'clear' ? 'クリア' : a.st === 'now' ? 'いま挑戦中' : a.unit) + '</small></button>';
   });
   h += '<button class="wm-node lock" data-wm="castle" style="left:' + M.castle[0] + '%;top:' + (M.castle[1] + 8) + '%"><i class="wpin"></i><b>忘却の城</b><small>学年末に開く</small></button>';
-  if (me.g === 3 && wmG === 3) h += '<button class="wm-node tower' + (wmSel === 'tower' ? ' sel' : '') + '" data-wm="tower" style="left:43%;top:82%"><i class="wpin"></i><b>🗼 受験の塔</b><small>入試にそなえる</small></button>';
-  var flag = (curArea && GA.filter(function (a) { return a.id === curArea.id; })[0]) || now;
+  if (EX_ON && me.g === 3 && wmG === 3) h += '<button class="wm-node tower' + (wmSel === 'tower' ? ' sel' : '') + '" data-wm="tower" style="left:43%;top:82%"><i class="wpin"></i><b>🗼 受験の塔</b><small>入試にそなえる</small></button>';
+  var flag = (isEx() && wmG === 3 ? { x: 43, y: 80 } : null) || (curArea && GA.filter(function (a) { return a.id === curArea.id; })[0]) || now;
   if (flag) h += '<div class="wm-flag" style="left:' + (flag.x - 5.5) + '%;top:' + (flag.y + 1) + '%"><img class="hero" src="' + heroImg(ch.j, ch.lk, ch.pr) + '" alt=""></div>';
   $('wmMap').innerHTML = h;
   var side = $('wmSide'), a = AREAS.filter(function (x) { return x.id === wmSel; })[0];
@@ -1162,7 +1204,7 @@ function drawWorld() {
 /* 受験の塔（3年のキャラだけ。2026-12-04）：塔・敵の強さ・問題の難しさをえらんで入る */
 function exPanel(p) {
   p.classList.add('ex-p');
-  p.appendChild(el('div', 'mut', '5階の塔。' + (EXR ? '先生が決めた範囲' : '1・2年の範囲') + 'から出る。'));
+  p.appendChild(el('div', 'mut', '5階の塔。' + (EXR ? '先生が決めた範囲' : '1・2年の範囲') + 'から出る。記録はこの端末に残る。'));
   function seg(lab, name, items) {
     var w = el('div', 'ex-seg'); w.appendChild(el('b', '', lab)); var r = el('div', 'ex-bt'); r.setAttribute('role', 'group'); r.setAttribute('aria-label', lab);
     items.forEach(function (it) {
@@ -1174,12 +1216,11 @@ function exPanel(p) {
   seg('塔', 't', EX.map(function (t) { return [t.id, t.ic + ' ' + (t.f || '総合')]; }));
   seg('敵の強さ', 'df', Object.keys(DIFF).map(function (k) { return [k, DIFF[k].n]; }));
   seg('問題の難しさ', 'q', Object.keys(QDIFF).map(function (k) { return [k, QDIFF[k].n]; }));
-  p.appendChild(el('div', 'mut', { easy: '一問一答だけ', normal: '一問一答 7：難問 3', hard: '一問一答 2：難問 8' }[EXS.q] + '。' + (EXS.df === 'oni' ? '敵がとても強い（ごほうび1.5倍）。' : EXS.df === 'hard' ? '敵が強い（ごほうび1.2倍）。' : '')));
   var T = exOf(EXS.t), ss = exSets(SETS, EXR, T.f), n = el('div', 'mut ex-n'), fl = exFloor(Y, sid, EXS);
   p.appendChild(n);
   if (!HARDJ) { n.textContent = '問題を数えています…'; loadHard().then(function (H) { HARDJ = H || {}; if (wmSel === 'tower') drawWorld(); }); }
-  else { var c = exCount(ss, HARDJ); n.textContent = '出る問題：一問一答 ' + c.n + '・難問 ' + c.h; var lk = exLack(ss, HARDJ, EXS.q); if (lk) p.appendChild(el('div', 'ex-lack', '⚠ ' + lk)); }
-  p.appendChild(el('div', 'mut', (exDone(Y, sid, EXS) ? '🏆 この組み合わせは制覇した！' : fl > 1 ? fl + '階までのぼった。' : 'まだのぼっていない。') + '（のぼった階は、この端末に残る）'));
+  else { var c = exCount(ss, HARDJ); n.textContent = { easy: '一問一答だけ（' + c.n + '問）', normal: '一問一答7：難問3（' + c.n + '問・' + c.h + '問）', hard: '一問一答2：難問8（' + c.n + '問・' + c.h + '問）' }[EXS.q]; var lk = exLack(ss, HARDJ, EXS.q); if (lk) p.appendChild(el('div', 'ex-lack', '⚠ ' + lk)); }
+  p.appendChild(el('div', 'mut', (exDone(Y, sid, EXS) ? '🏆 制覇した！' : fl > 1 ? fl + '階までのぼった' : 'まだのぼっていない') + (EXS.df === 'oni' ? ' ・ ごほうび1.5倍' : EXS.df === 'hard' ? ' ・ ごほうび1.2倍' : '')));
   var go = el('button', 'btn', T.n + 'へ'); go.id = 'exGo'; go.type = 'button'; go.disabled = !ss.length;
   go.onclick = function () {
     var a = AREAS.filter(function (z) { return unitOfArea(z).id === T.unit; })[0] || AREAS[0];
@@ -1216,7 +1257,7 @@ function srcBox(a) {
   opt('sets', '問題セットをえらぶ ', ed);
   return box;
 }
-/* 問題セットをえらぶ画面。先生の準備画面（rikaria-host.html）と同じ選び方（lib.js?v=20261204150000 の mountSetPicker：学年→題名でさがす→単元ごとの一覧）。2026-11-16 */
+/* 問題セットをえらぶ画面。先生の準備画面（rikaria-host.html）と同じ選び方（lib.js?v=20261204180000 の mountSetPicker：学年→題名でさがす→単元ごとの一覧）。2026-11-16 */
 function setDialog(a) {
   var bg = el('div', 'pk-bg'), box = el('div', 'pk'); bg.appendChild(box); bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true'); bg.setAttribute('aria-label', '問題セットをえらぶ');
   var top = el('div', 'row'); top.appendChild(el('b', 'grow', '問題セットをえらぶ（いくつでも）'));
@@ -1435,13 +1476,13 @@ async function poolOf(a) {
 /* エリアのボスにひとりでちょうせん（霧に入ったとき）。たおすと、その単元は自分のキャラの「ボスをたおした」記録になる */
 if (/emu=1/.test(location.search)) window.__bossAsk = function () { bossAsk(); };   /* 画面テスト用 */
 if (/emu=1/.test(location.search)) window.__shop = function (i) { shop(i); };   /* 画面テスト用（施設を開く） */
-if (/emu=1/.test(location.search)) { window.__rareBattle = function (k) { FD.busy = true; var m = { id: k, x: -9, y: -9 }; FD.mobs.push(m); startBattle(m); }; window.__winNow = function () { B.hp = 0; win(); }; window.__bossBattle = function () { FD.busy = true; startBattle(null, true); }; window.__foeChg = function () { B.chg = 2; drawMe(); }; window.__foeBar = function () { B.bar = 2; drawMe(); }; window.__foe = function () { return { chg: B.chg, bar: B.bar, hp: B.hp, max: B.max }; }; window.__ngNow = function () { var q = B.q; judge(q.type === 'text' ? null : (maskOf(q.correct) ^ 1) || 2, q.type === 'text' ? '__x__' : null); }; window.__bfx = function () { return JSON.parse(JSON.stringify({ fx: B.fx, mp: MP, hp: HP, st: B.streak })); }; window.__hidCheck = function () { return hidCheck(); }; window.__okNow = function () { MP = statsOf(ch).mmp; var q = B.q; judge(q.type === 'text' ? null : maskOf(q.multi ? q.correct : q.correct.slice(0, 1)), q.type === 'text' ? q.accept[0] : null); }; }   /* 画面テスト用（レアの敵と戦う・すぐ勝つ。2026-11-20） */
+if (/emu=1/.test(location.search)) { window.__rareBattle = function (k) { FD.busy = true; var m = { id: k, x: -9, y: -9 }; FD.mobs.push(m); startBattle(m); }; window.__winNow = function () { B.hp = 0; win(); }; window.__bossBattle = function () { FD.busy = true; startBattle(null, true); }; window.__foeChg = function () { B.chg = 2; drawMe(); }; window.__foeBar = function () { B.bar = 2; drawMe(); }; window.__foe = function () { return { chg: B.chg, bar: B.bar, hp: B.hp, max: B.max }; }; window.__ngNow = function () { var q = B.q; judge(q.type === 'text' ? null : (maskOf(q.correct) ^ 1) || 2, q.type === 'text' ? '__x__' : null); }; window.__bfx = function () { return JSON.parse(JSON.stringify({ fx: B.fx, mp: MP, hp: HP, st: B.streak })); }; window.__hidCheck = function () { return hidCheck(); }; window.__okNow = function (keep) { if (!keep) MP = statsOf(ch).mmp; var q = B.q; judge(q.type === 'text' ? null : maskOf(q.multi ? q.correct : q.correct.slice(0, 1)), q.type === 'text' ? q.accept[0] : null); }; }   /* 画面テスト用（レアの敵と戦う・すぐ勝つ。2026-11-20） */
 if (/emu=1/.test(location.search)) window.__adv = ADV;   /* 画面テスト用（冒険の記録） */
 function bossAsk() {
   var u = unitOfArea(curArea), m = $('fdMsg'); m.textContent = '';
   m.appendChild(el('h3', '', '👑 ' + u.boss.n));
   var d = el('div', 'who'), im = el('img', 'npc6'); im.src = bossImg(u); im.alt = ''; d.appendChild(im);
-  d.appendChild(el('div', 'line', 'この霧の奥の主だ。ひとりで倒せる強さ（あなたのレベルに合わせてある）。HPがなくなると町にもどされる。' + ((isEx() ? exDone(Y, sid, curArea.ex) : ch.bc && ch.bc[u.id]) ? '（もう倒した。もう一度なら経験値・ゴールドは半分）' : '')));
+  d.appendChild(el('div', 'line', (isEx() ? '塔のいちばん上の主だ。敵の強さは「' + exDf(curArea.ex.df).n + '」（あなたのレベルに合わせてある）。' + ({ hard: 'まちがいが続くとたおされる。', oni: '負ける人のほうが多いくらい強い。' }[curArea.ex.df] || '') : 'この霧の奥の主だ。ひとりで倒せる強さ（あなたのレベルに合わせてある）。') + 'HPがなくなると町にもどされる。' + ((isEx() ? exDone(Y, sid, curArea.ex) : ch.bc && ch.bc[u.id]) ? '（もう倒した。もう一度なら経験値・ゴールドは半分）' : '')));
   m.appendChild(d);
   var ft = el('div', 'fd-foot'), go = el('button', 'btn', 'ちょうせんする'), no = el('button', 'btn sub', 'やめる'); go.type = no.type = 'button'; go.style.fontSize = no.style.fontSize = '1em';
   go.onclick = function () { m.classList.add('hide'); FD.busy = true; FD.path = []; FD.hold = null; var fl = $('fdFlash'); fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on'); setTimeout(function () { startBattle(null, true); }, 350); };
@@ -1821,14 +1862,14 @@ async function win() {
   ch.gd = today; ch.gg = gg + rw.gold;
   ch.gold = (ch.gold || 0) + rw.gold; var up = addExp(ch, rw.exp);
   var box = $('cmd'); box.textContent = ''; box.classList.remove('has-img');   /* 図つきの問題のあとは、右半分に寄ってしまっていた */
-  box.appendChild(el('div', 'banner ok', B.e.n + 'を たおした！　記録しています…'));   /* 前の記録から20秒たつまで待つことがある */
-  var saved = await saveChar(true), uraMsg = '';
+  box.appendChild(el('div', 'banner ok', B.e.n + 'を たおした！'));
+  var svP = saveChar(true), saved = true, uraMsg = '';   /* 保存は後ろで（待たない。2026-12-04） */
   if (saved && B.boss && B.exd) exSave(Y, sid, curArea.ex, EX_FLOORS + 1);   /* 塔の制覇（端末に残す） */
   if (saved && uraFirst) {
     /* 裏ボスのごほうび（1回だけ）：ub・SP＋5・ゴールド 学年×100 を、ほかは変えずに保存（ルールの ura と同じ形） */
     var back = clone(ch);
     ch.ub = Object.assign({}, ch.ub || {}); ch.ub[uid0] = true; ch.sp = (ch.sp || 0) + URA.sp; ch.spt = (ch.spt || 0) + URA.sp; ch.gold = (ch.gold || 0) + URA.gold * me.g;
-    if (await saveChar()) uraMsg = '　🏅 称号「' + uraTitle(unitOfArea(curArea)) + '」・スキルポイント +' + URA.sp + '・💰 +' + URA.gold * me.g;
+    saveChar(); if (true) uraMsg = '　🏅 称号「' + uraTitle(unitOfArea(curArea)) + '」・スキルポイント +' + URA.sp + '・💰 +' + URA.gold * me.g;
     else { ch = back; uraMsg = '（裏ボスのごほうびを保存できませんでした。もう一度倒すと、もらえます）'; }
   }
   var ubbHtml = '', ubbNew = false;
@@ -1838,13 +1879,13 @@ async function win() {
     if (ubBetter(nb, ob)) {
       var back2 = clone(ch), pay = ch.ubd !== today;
       ch.ubb = Object.assign({}, ch.ubb || {}); ch.ubb[uid0] = nb; if (pay) { ch.ubd = today; ch.gold = (ch.gold || 0) + UBB_GOLD * me.g; }
-      if (await saveChar()) { ubbNew = true; extra = '　🏆 自己ベスト！' + (pay ? ' ゴールド ＋' + UBB_GOLD * me.g : '（ゴールドは1日1回）') + (nb.m === 0 ? '　🏅 称号「' + uraPerfectTitle(unitOfArea(curArea)) + '」' : ''); }
+      saveChar(); if (true) { ubbNew = true; extra = '　🏆 自己ベスト！' + (pay ? ' ゴールド ＋' + UBB_GOLD * me.g : '（ゴールドは1日1回）') + (nb.m === 0 ? '　🏅 称号「' + uraPerfectTitle(unitOfArea(curArea)) + '」' : ''); }
       else ch = back2;
     }
     ubbHtml = 'まちがい ' + nb.m + '・答えた問題 ' + nb.q + '問' + (ob ? '（前のベスト ' + ob.m + '・' + ob.q + '問）' : '') + extra;
   }
-  var msGot = saved && up ? await claimMs() : [];   /* レベルの節目（2026-11-20） */
-  if (saved) syncCzk();   /* クラスの図鑑に写す（待たない） */
+  var msGot = saved && up ? await claimMs(true) : [];   /* レベルの節目（2026-11-20） */
+  svP.then(function (ok) { if (ok) syncCzk(); });   /* クラスの図鑑に写す（キャラが保存できてから。ルールがキャラの図鑑と比べるため） */
   box.textContent = '';
   box.appendChild(el('div', 'banner ok', B.e.n + 'を たおした！' + (B.ura ? '　👁 裏ボスをたおした！' : B.boss && B.udx > 1 ? '　👁 裏ダンジョンを制覇した！' : B.boss && B.exd ? '　🗼 ' + curArea.name + '（敵 ' + B.exd.n + ' ・ 問題 ' + QDIFF[curArea.ex.q].n + '）を制覇した！' : B.boss ? '　👑 ボスをたおした！' : '') + '　けいけんち +' + rw.exp + (rw.gold ? '　💰 +' + rw.gold : '　💰 今日の上限に達しました') + (up ? '　LEVEL UP! Lv.' + lv0 + '→' + ch.lv + '（スキルポイント +' + up + '）' : '') + (saved ? '' : '（保存できませんでした）') + uraMsg));
   if (drop && saved) box.appendChild(el('div', 'banner ok rare-ban', '🎁 ' + B.e.n + 'は ' + ITEMS[drop].ic + ' ' + ITEMS[drop].n + ' を落とした！'));

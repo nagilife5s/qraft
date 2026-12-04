@@ -123,7 +123,7 @@ test('裏ダンジョン：称号3つで入れる・10階・敵が強い・1階�
   await stepInto(p, dx, dy, inRoom);
   await stepInto(p, goal.x, goal.y);
   await expect.poll(async () => (await dg(p)).fl).toBe(2);
-  await expect.poll(async () => ((await charNow()).uf || {}).ion).toBe(2);
+  await expect.poll(async () => ((await charNow()).uf || {}).ion, { timeout: 45000 }).toBe(2);
   expect((await charNow()).df).toBeUndefined();
   u = await p.evaluate(() => window.__ud()); expect(u.x).toBeGreaterThan(1.5);
   expect(p.errs).toEqual([]);

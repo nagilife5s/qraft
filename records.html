@@ -247,11 +247,11 @@
 
 <script src="firebase-config.js"></script>
 <script type="module">
-import { loadHomeSets, signIn, db, ref, set, get, remove, loadQEdits, mountSetPicker, zoomImage } from './lib.js?v=20261204150000';
-import { EX, EX_ID, chKey, exChapters, exSets, exCount, exLack } from './exam-tower.js?v=20261204150000';
-import { loadHard } from './hardq.js?v=20261204150000';
-import { fiscalYear, makeCode } from './quest.js?v=20261204150000';
-import { gotList, UNITS, LV_MAX, JOBS, expToNext, statsOf, weaponName, armorName, ITEMS, learned, rankOf, heroImg, migrateChar, upName, zkCount, ZK_N, uraName, extraTitles, czkOf } from './rikaria-data.js?v=20261204150000';
+import { loadHomeSets, signIn, db, ref, set, get, remove, loadQEdits, mountSetPicker, zoomImage } from './lib.js?v=20261204180000';
+import { EX, EX_ID, chKey, exChapters, exSets, exCount, exLack } from './exam-tower.js?v=20261204180000';
+import { loadHard } from './hardq.js?v=20261204180000';
+import { fiscalYear, makeCode } from './quest.js?v=20261204180000';
+import { gotList, UNITS, LV_MAX, JOBS, expToNext, statsOf, weaponName, armorName, ITEMS, learned, rankOf, heroImg, migrateChar, upName, zkCount, ZK_N, uraName, extraTitles, czkOf } from './rikaria-data.js?v=20261204180000';
 var $ = function (id) { return document.getElementById(id); };
 var uid = null, rows = [], titles = {}, open = {}, HS = [];
 
@@ -714,8 +714,9 @@ $('mkSave').onclick = async function () {
   }
 };
 /* ------------------------------------------------------------ 受験の塔の範囲（2026-12-04）。保存は quest/<年度>/ranges/3/juken = { n, u, s }。テスト範囲の一覧には出さない */
-var EXT = { c: null, saved: false, H: null };
+var EXT = { c: null, saved: false, H: null, dirty: false };   /* dirty＝チェックを変えて、まだ保存していない */
 async function exOpen() {
+  if (EXT.dirty) return;   /* ほかのタブを見てもどっても、変えたチェックを消さない */
   $('exMsg').textContent = ''; EXT.H = await loadHard() || {};
   try { var v = (await get(ref(db, 'quest/' + QY + '/ranges/3/' + EX_ID))).val(); EXT.saved = !!v; EXT.c = exChapters(HS, v); exTabDraw(); $('exSave').disabled = false; }
   catch (e) { $('exMsg').textContent = '読めませんでした: ' + e.message; $('exSave').disabled = true; }
@@ -740,25 +741,25 @@ function exTabDraw() {
   var on = exOn(), t = '<tr><th>塔</th><th>一問一答</th><th>難問</th><th>むずかしい（8割）にしたとき</th></tr>';
   EX.forEach(function (x) { var ss = on.filter(function (s) { return !x.f || s.field === x.f; }), c = exCount(ss, EXT.H); t += '<tr><td>' + x.n + '</td><td>' + c.n + '</td><td>' + c.h + '</td><td>' + (exLack(ss, EXT.H, 'hard') || (c.n + c.h ? '足りています' : '問題がありません')) + '</td></tr>'; });
   $('exTbl').innerHTML = t;
-  $('exState').textContent = EXT.saved ? '保存した範囲を出しています' : 'まだ保存していません（1・2年の全部が出ます）';
+  $('exState').textContent = EXT.dirty ? '⚠ 変更があります。保存するまで生徒には出ません' : EXT.saved ? '保存した範囲を出しています' : 'まだ保存していません（1・2年の全部が出ます）';
   $('exSave').disabled = !on.length; $('exReset').hidden = !EXT.saved;
 }
 $('exList').onclick = function (e) {
   var t = e.target, gr = t.dataset.exall || t.dataset.exnone; if (!gr) return;
-  HS.forEach(function (s) { if (s.grade === +gr) { if (t.dataset.exall) EXT.c[chKey(s)] = true; else delete EXT.c[chKey(s)]; } }); exTabDraw();
+  HS.forEach(function (s) { if (s.grade === +gr) { EXT.dirty = true; if (t.dataset.exall) EXT.c[chKey(s)] = true; else delete EXT.c[chKey(s)]; } }); exTabDraw();
 };
-$('exList').onchange = function (e) { var k = e.target.dataset.exk; if (!k) return; if (e.target.checked) EXT.c[k] = true; else delete EXT.c[k]; $('exMsg').textContent = ''; exTabDraw(); var b = $('exList').querySelector('[data-exk="' + CSS.escape(k) + '"]'); if (b) b.focus({ preventScroll: true }); };
+$('exList').onchange = function (e) { var k = e.target.dataset.exk; if (!k) return; if (e.target.checked) EXT.c[k] = true; else delete EXT.c[k]; EXT.dirty = true; $('exMsg').textContent = ''; exTabDraw(); var b = $('exList').querySelector('[data-exk="' + CSS.escape(k) + '"]'); if (b) b.focus({ preventScroll: true }); };
 $('exSave').onclick = async function () {
   var rv = { n: '受験の塔', u: {}, s: {} };
   exOn().forEach(function (s) { rv.s[s.id] = true; var t = UNITS.filter(function (k) { return k.g === s.grade && k.unit === s.unit; })[0]; if (t) rv.u[t.id] = true; });
   if (!Object.keys(rv.u).length) rv.u[UNITS[0].id] = true;   /* u は、ルールで1つ以上いる（塔では使わない） */
   $('exSave').disabled = true; $('exMsg').textContent = '保存しています…';
-  try { await set(ref(db, 'quest/' + QY + '/ranges/3/' + EX_ID), rv); EXT.saved = true; $('exMsg').textContent = '保存しました。生徒は、次に入り直したときから新しい範囲になります'; } catch (e) { $('exMsg').textContent = '保存できませんでした: ' + e.message; }
+  try { await set(ref(db, 'quest/' + QY + '/ranges/3/' + EX_ID), rv); EXT.saved = true; EXT.dirty = false; $('exMsg').textContent = '保存しました。生徒は、次に入り直したときから新しい範囲になります'; } catch (e) { $('exMsg').textContent = '保存できませんでした: ' + e.message; }
   exTabDraw();
 };
 $('exReset').onclick = async function () {
   if (!confirm('保存した範囲を消して、1・2年の全部にもどしますか？')) return;
-  try { await remove(ref(db, 'quest/' + QY + '/ranges/3/' + EX_ID)); EXT.saved = false; EXT.c = exChapters(HS, null); exTabDraw(); $('exMsg').textContent = '1・2年の全部にもどしました'; } catch (e) { $('exMsg').textContent = '消せませんでした: ' + e.message; }
+  try { await remove(ref(db, 'quest/' + QY + '/ranges/3/' + EX_ID)); EXT.saved = false; EXT.dirty = false; EXT.c = exChapters(HS, null); exTabDraw(); $('exMsg').textContent = '1・2年の全部にもどしました'; } catch (e) { $('exMsg').textContent = '消せませんでした: ' + e.message; }
 };
 /* 問題タブの中の切りかえ（見る・直す／テスト範囲をつくる） */
 $('qsub').onclick = function (e) {

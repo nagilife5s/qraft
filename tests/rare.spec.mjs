@@ -32,6 +32,7 @@ for (const [W, H, n, k, bit] of [[1366, 800, 21, 14, 19], [375, 812, 22, 12, 17]
     await expect(p.locator('#cmd .qbox')).toBeVisible({ timeout: 5000 });
     await p.evaluate(() => window.__winNow());
     await expect(p.locator('#cmd')).toContainText('を落とした', { timeout: 40000 });
+    await expect.poll(async () => (await rest('GET', `quest/${Y}/chars/${sid}`)).inv, { timeout: 40000 }).toBeTruthy();   // 保存は後ろで書く（2026-12-04）
     const ch = await rest('GET', `quest/${Y}/chars/${sid}`);
     const inv = ch.inv || {}, got = k === 14 ? (inv.potion3 || 0) + (inv.ether3 || 0) : inv.potion2 || 0;
     expect(got).toBe(1);
