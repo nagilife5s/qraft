@@ -38,7 +38,7 @@ async function clear(p, up) {
 }
 
 test('試験場：タブ → 塔 → 受験票 → 連戦 → 試験官で強化 → 段階が上がる → やめると成績表と記録', async ({ browser }) => {
-  const errs = [], sid = await seed(2, 3, 25, 'trial25');
+  const errs = [], sid = await seed(2, 3, 25, 'trial25', { lv: 60, exp: 2300, sp: 59, spt: 59 });
   const p = await (await browser.newContext({ viewport: { width: 1366, height: 800 } })).newPage();
   p.on('pageerror', (e) => errs.push(String(e))); p.on('dialog', (d) => d.dismiss());
   await login(p, 2, 3, 25, 'trial25');
@@ -96,6 +96,12 @@ test('試験場：タブ → 塔 → 受験票 → 連戦 → 試験官で強化
   // 記録（キャラとは別のノード）
   const tr = await rest('GET', `quest/${Y}/trial/${sid}`);
   expect(tr.best.sage.f).toBe(6); expect(tr.last.sage.f).toBe(6);
+  // 経験値：6階分（試験官の階は2倍）が、1回300までに分けて後ろで保存される。レベルも上がる。ゴールドは入らない
+  await expect(rp.locator('.rp-exp')).toContainText('Lv60 → Lv61');
+  const want = Number((await rp.locator('.rp-exp').textContent()).match(/\+(\d+)/)[1]);
+  expect(want).toBeGreaterThan(300);
+  await expect.poll(async () => { const c = await rest('GET', `quest/${Y}/chars/${sid}`); return c.lv === 61 ? c.exp + 150 : -1; }, { timeout: 90000, intervals: [3000] }).toBe(want);
+  expect((await rest('GET', `quest/${Y}/chars/${sid}`)).gold).toBe(0);
   const ua = Object.values(tr.ua || {}); expect(ua.reduce((s, x) => s + x.a, 0)).toBe(2);   // まちがい1・正解1
   // 地図にもどると、塔のそばに自己ベスト
   await p.locator('#trBack').click();

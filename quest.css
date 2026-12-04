@@ -964,6 +964,7 @@ img.slot:not(.ok) { visibility:hidden; }
 .rp-f { font-weight:800; font-size:1.1em; } .rp-next { color:#b04a12; font-weight:700; } .rp-cmp { font-weight:700; }
 .rp-stamp { font-weight:800; color:#b0322a; }
 .rp-note { font-size:.8em; }
+.rp-exp { font-weight:bold; margin:.3em 0; }
 .rp-tier { display:flex; gap:.4em; flex-wrap:wrap; font-size:.85em; } .rp-tier span { background:#fff; border:.08em solid #d8c89a; border-radius:999px; padding:.1em .6em; }
 .rp-tbw { max-height:13em; overflow-y:auto; }
 .rp-tb { width:100%; border-collapse:collapse; font-size:.85em; }
