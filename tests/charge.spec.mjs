@@ -26,6 +26,8 @@ for (const [W, H, n] of [[1366, 800, 35], [375, 812, 36]]) {
     await expect(p.locator('#s-battle')).toBeVisible({ timeout: 15000 });
     const g = p.getByRole('button', { name: 'わかった' }); if (await g.isVisible().catch(() => false)) await g.click();
     await expect(p.locator('#cmd .qbox')).toBeVisible({ timeout: 5000 });
+    // 町に戻ったときの読み直しが戦闘中に届いても、答えて止まらない（2026-12-04）
+    await p.evaluate(() => window.__refreshClass());
     // ため
     await p.evaluate(() => window.__foeChg());
     await expect(p.locator('#eweak')).toContainText('ためている');
