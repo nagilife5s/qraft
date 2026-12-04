@@ -938,3 +938,44 @@ img.slot:not(.ok) { visibility:hidden; }
 
 /* 保存の列が残っているあいだだけ出す（2026-12-04） */
 .sv-dot { align-self:center; font-size:.75em; opacity:.75; white-space:nowrap; }
+
+/* ------------------------------------------------------------ 天空の試験場（2026-12-04） */
+.wm-node.tr-node b { background:rgba(20,16,60,.88); border:.08em solid rgba(190,210,255,.6); }
+.wm-node.tr-node .wpin { background:#9fd0ff; box-shadow:0 0 0 .22em rgba(20,16,60,.85), 0 0 .9em rgba(150,200,255,.9); }
+.wm-node.tr-node.sage .wpin { background:#ffd86b; }
+.wm-node.tr-node small { background:rgba(20,16,60,.8); }
+.tr-p .tr-rec { font-weight:700; color:#ffe39a; }
+.tr-pop { position:fixed; inset:0; z-index:60; background:rgba(6,4,24,.72); display:flex; align-items:center; justify-content:center; padding:1em; }
+.tr-pop.hide { display:none; }
+.tr-card { background:linear-gradient(#fbf7ea, #efe6cc); color:#2a2238; border-radius:.8em; padding:1.1em 1.4em; width:min(34em, 100%); max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:.55em; box-shadow:0 1em 3em rgba(0,0,0,.6); border:.2em solid #c8a85a; }
+.tr-card .mut { color:#5a5068; }
+.tr-card .tk-h { text-align:center; font-weight:800; letter-spacing:.3em; font-size:1.35em; border-bottom:.12em double #c8a85a; padding-bottom:.2em; }
+.tr-card .tk-t { text-align:center; font-weight:700; }
+.tr-card .tk-g { display:grid; grid-template-columns:auto 1fr; gap:.3em .9em; font-size:.95em; }
+.tr-card .tk-g b { color:#7a6230; }
+.tr-card .fd-foot { display:flex; gap:.6em; justify-content:center; flex-wrap:wrap; margin-top:.3em; }
+.tr-card.report { width:min(40em, 100%); }
+.rp-top { display:flex; gap:1em; align-items:center; }
+.rp-rank { display:flex; flex-direction:column; align-items:center; border:.15em solid #c8a85a; border-radius:.6em; padding:.3em .9em; background:#fff8e2; }
+.rp-rank small { font-size:.75em; color:#7a6230; }
+.rp-rank b { font-size:2.6em; line-height:1; }
+.rp-rank .rk-A { color:#c0392b; } .rp-rank .rk-B { color:#d07a12; } .rp-rank .rk-C { color:#2a7f3e; } .rp-rank .rk-D { color:#2a5fa8; } .rp-rank .rk-E { color:#6a5a8a; }
+.rp-info { display:flex; flex-direction:column; gap:.15em; }
+.rp-f { font-weight:800; font-size:1.1em; } .rp-next { color:#b04a12; font-weight:700; } .rp-cmp { font-weight:700; }
+.rp-stamp { font-weight:800; color:#b0322a; }
+.rp-note { font-size:.8em; }
+.rp-tier { display:flex; gap:.4em; flex-wrap:wrap; font-size:.85em; } .rp-tier span { background:#fff; border:.08em solid #d8c89a; border-radius:999px; padding:.1em .6em; }
+.rp-tbw { max-height:13em; overflow-y:auto; }
+.rp-tb { width:100%; border-collapse:collapse; font-size:.85em; }
+.rp-tb th, .rp-tb td { border-bottom:.06em solid #d8c89a; padding:.2em .4em; text-align:left; }
+.rp-tb td.low { color:#c0392b; font-weight:700; }
+.rp-rv { background:#fff3d6; border-left:.3em solid #d07a12; padding:.25em .6em; font-size:.9em; }
+.tr-ups { display:flex; gap:.6em; flex-wrap:wrap; justify-content:center; }
+.tr-up { display:flex; flex-direction:column; align-items:center; gap:.15em; width:11em; padding:.6em; border-radius:.7em; border:.14em solid rgba(255,255,255,.7); background:rgba(30,22,80,.9); color:#fff; font:inherit; cursor:pointer; }
+.tr-up span { font-size:1.6em; } .tr-up small { font-size:.75em; opacity:.85; text-align:center; }
+.tr-up:hover, .tr-up:focus-visible { background:rgba(70,50,160,.95); }
+.tr-nx { display:flex; gap:.6em; justify-content:center; }
+.tr-hint { align-self:center; font-size:.85em; }
+#s-battle.tr-hi .bt-bg { filter:blur(6px) brightness(.6) saturate(1.3) hue-rotate(-14deg); }
+#s-battle.tr-hi .bt-bg::after { content:""; position:absolute; inset:0; background:radial-gradient(ellipse at 50% 0%, rgba(255,240,180,.35), transparent 60%); pointer-events:none; }
+.rp-rank small { white-space:nowrap; }

@@ -329,6 +329,33 @@ R['rules']['qedits'] = {".read": "auth != null", ".write": "auth != null && " + 
     "t": {".validate": "newData.isNumber()"},
     "by": {".validate": "newData.isString() && newData.val().length <= 40"},
     "$other": {".validate": False}}}}
+# 天空の試験場（2026-12-04）。quest/<年度>/trial/<番号>：run＝始めた時刻・best/last＝突破した階（0〜16）・stamp＝最上階の合格・ua/<単元>＝解いた数と正解数
+# 書くのは持ち主の端末（と先生）。階は「始めてから1階あたり2秒以上」で、best は前より大きいときだけ。ua は減らない・1回に120問まで
+TRT = "/^(life|matter|light|earth|sage)$/"
+RUN = "root.child('quest').child($y).child('trial').child($sid).child('run')"
+def fl_ok(w='newData'): return AND(w + ".child('f').isNumber()", w + ".child('f').val() >= 0", w + ".child('f').val() <= 16", w + ".child('f').val() % 1 === 0",
+  RUN + ".exists()", RUN + ".child('t').val() === $t", w + ".child('f').val() * 2000 <= now - " + RUN + ".child('s').val()")
+q['trial'] = {"$sid": {
+  ".read": "auth != null && (" + A + " || " + O + ")",
+  ".write": "auth != null && (" + A + " || (" + SID + " && " + O + " && newData.exists()))",
+  "run": {".validate": AND("newData.hasChildren(['t','s'])", "newData.child('t').isString()", "newData.child('t').val().matches(" + TRT + ")", "newData.child('s').val() === now"),
+          "t": {".validate": True}, "s": {".validate": True}, "$other": {".validate": False}},
+  "best": {"$t": {".validate": AND("$t.matches(" + TRT + ")", "newData.hasChildren(['f','u'])", "newData.child('u').val() === now", fl_ok(), "newData.child('f').val() >= 1",
+                                  OR("!data.exists()", "newData.child('f').val() > data.child('f').val()")),
+                  "f": {".validate": True}, "u": {".validate": True}, "$other": {".validate": False}}},
+  "last": {"$t": {".validate": AND("$t.matches(" + TRT + ")", "newData.hasChildren(['f','u'])", "newData.child('u').val() === now", fl_ok()),
+                  "f": {".validate": True}, "u": {".validate": True}, "$other": {".validate": False}}},
+  "stamp": {"$t": {".validate": AND("$t.matches(" + TRT + ")", "newData.val() === true", "newData.parent().parent().child('best').child($t).child('f').val() >= 16")}},
+  "ua": {"$u": {".validate": AND("$u.matches(/^[a-z]{2,12}$/)", "newData.hasChildren(['a','c'])", "newData.child('a').isNumber()", "newData.child('c').isNumber()",
+                                 "newData.child('a').val() % 1 === 0", "newData.child('c').val() % 1 === 0", "newData.child('c').val() >= 0", "newData.child('c').val() <= newData.child('a').val()",
+                                 "newData.child('a').val() <= (data.exists() ? data.child('a').val() : 0) + 120",
+                                 "newData.child('a').val() >= (data.exists() ? data.child('a').val() : 0)", "newData.child('c').val() >= (data.exists() ? data.child('c').val() : 0)",
+                                 "newData.child('c').val() - (data.exists() ? data.child('c').val() : 0) <= newData.child('a').val() - (data.exists() ? data.child('a').val() : 0)"),
+                 "a": {".validate": True}, "c": {".validate": True}, "$other": {".validate": False}}},
+  "$other": {".validate": False}}}
+# チーム戦の記録（クラスの最高階）。先生だけが書く・読む
+q['trialCls'] = {".read": "auth != null && " + A, ".write": "auth != null && " + A, "$gc": {".validate": "$gc.matches(/^[1-3]-[1-9]$/)", "$t": {
+  ".validate": AND("$t.matches(" + TRT + ")", "newData.hasChildren(['f','u'])", "newData.child('f').isNumber()", "newData.child('f').val() >= 0", "newData.child('f').val() <= 999")}}}
 # 生徒ごとの問題の色（2026-11-19）。qstat/<年度>/<番号>/<セットid> = 文字列（1問1字：0 まだ・1 まちがえた・2 1回正解・3 2回続けて正解）
 # 読む・書くのは、その年度の番号の持ち主の端末だけ。先生は読める（チーム戦で出す問題をえらぶ）・番号ごと消せる
 R['rules']['qstat'] = {"$y": {".validate": "$y.matches(/^20[0-9][0-9]$/)", "$sid": {

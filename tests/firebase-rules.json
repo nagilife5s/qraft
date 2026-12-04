@@ -572,6 +572,84 @@
               }
             }
           }
+        },
+        "trial": {
+          "$sid": {
+            ".read": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('quest').child($y).child('owners').child($sid).child(auth.uid).exists())",
+            ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || ($sid.matches(/^[1-3]-[1-9]-[0-9]{1,2}$/) && root.child('quest').child($y).child('owners').child($sid).child(auth.uid).exists() && newData.exists()))",
+            "run": {
+              ".validate": "(newData.hasChildren(['t','s']) && newData.child('t').isString() && newData.child('t').val().matches(/^(life|matter|light|earth|sage)$/) && newData.child('s').val() === now)",
+              "t": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "best": {
+              "$t": {
+                ".validate": "($t.matches(/^(life|matter|light|earth|sage)$/) && newData.hasChildren(['f','u']) && newData.child('u').val() === now && (newData.child('f').isNumber() && newData.child('f').val() >= 0 && newData.child('f').val() <= 16 && newData.child('f').val() % 1 === 0 && root.child('quest').child($y).child('trial').child($sid).child('run').exists() && root.child('quest').child($y).child('trial').child($sid).child('run').child('t').val() === $t && newData.child('f').val() * 2000 <= now - root.child('quest').child($y).child('trial').child($sid).child('run').child('s').val()) && newData.child('f').val() >= 1 && (!data.exists() || newData.child('f').val() > data.child('f').val()))",
+                "f": {
+                  ".validate": true
+                },
+                "u": {
+                  ".validate": true
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "last": {
+              "$t": {
+                ".validate": "($t.matches(/^(life|matter|light|earth|sage)$/) && newData.hasChildren(['f','u']) && newData.child('u').val() === now && (newData.child('f').isNumber() && newData.child('f').val() >= 0 && newData.child('f').val() <= 16 && newData.child('f').val() % 1 === 0 && root.child('quest').child($y).child('trial').child($sid).child('run').exists() && root.child('quest').child($y).child('trial').child($sid).child('run').child('t').val() === $t && newData.child('f').val() * 2000 <= now - root.child('quest').child($y).child('trial').child($sid).child('run').child('s').val()))",
+                "f": {
+                  ".validate": true
+                },
+                "u": {
+                  ".validate": true
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "stamp": {
+              "$t": {
+                ".validate": "($t.matches(/^(life|matter|light|earth|sage)$/) && newData.val() === true && newData.parent().parent().child('best').child($t).child('f').val() >= 16)"
+              }
+            },
+            "ua": {
+              "$u": {
+                ".validate": "($u.matches(/^[a-z]{2,12}$/) && newData.hasChildren(['a','c']) && newData.child('a').isNumber() && newData.child('c').isNumber() && newData.child('a').val() % 1 === 0 && newData.child('c').val() % 1 === 0 && newData.child('c').val() >= 0 && newData.child('c').val() <= newData.child('a').val() && newData.child('a').val() <= (data.exists() ? data.child('a').val() : 0) + 120 && newData.child('a').val() >= (data.exists() ? data.child('a').val() : 0) && newData.child('c').val() >= (data.exists() ? data.child('c').val() : 0) && newData.child('c').val() - (data.exists() ? data.child('c').val() : 0) <= newData.child('a').val() - (data.exists() ? data.child('a').val() : 0))",
+                "a": {
+                  ".validate": true
+                },
+                "c": {
+                  ".validate": true
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "trialCls": {
+          ".read": "auth != null && root.child('admins').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
+          "$gc": {
+            ".validate": "$gc.matches(/^[1-3]-[1-9]$/)",
+            "$t": {
+              ".validate": "($t.matches(/^(life|matter|light|earth|sage)$/) && newData.hasChildren(['f','u']) && newData.child('f').isNumber() && newData.child('f').val() >= 0 && newData.child('f').val() <= 999)"
+            }
+          }
         }
       }
     },

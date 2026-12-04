@@ -481,6 +481,34 @@ await t('持ち主はごほうびの結果を書け、本人だけが読める',
 await t('参加者はごほうびの結果を書き換えられない', () => assertFails(bob.ref('rooms/654321/res/bob').set({ exp: 9999, gold: 9999 })));
 await t('参加者の答え・技・操作は、持ち主しか読めない', async () => { await assertSucceeds(bob.ref('rooms/654321/act/bob').set({ n: 1, a: 2 })); await assertFails(bob.ref('rooms/654321/act').get()); await assertSucceeds(alice.ref('rooms/654321/act').get()); });
 
+// ---------------------------------------------------------------- 天空の試験場（2026-12-04）。quest/<年度>/trial/<番号>
+console.log('\n天空の試験場');
+await reset();
+await claim(alice, 'alice');
+const TP = (p) => P('trial/' + SID + (p ? '/' + p : ''));
+const runAgo = (ms, t = 'life') => seed(async (d) => d.ref(TP('run')).set({ t, s: Date.now() - ms }));
+await t('試験場：本人は始めた時刻（run）を書ける', () => assertSucceeds(alice.ref(TP('run')).set({ t: 'life', s: TS })));
+await t('試験場：run の時刻は now だけ・塔は5つのどれか', async () => { await assertFails(alice.ref(TP('run')).set({ t: 'life', s: Date.now() - 600000 })); await assertFails(alice.ref(TP('run')).set({ t: 'moon', s: TS })); });
+await runAgo(60000);
+await t('試験場：本人は終わりに best・last・ua をまとめて書ける', () => assertSucceeds(alice.ref(TP()).update({ 'best/life': { f: 12, u: TS }, 'last/life': { f: 12, u: TS }, 'ua/plant': { a: 30, c: 21 } })));
+await t('試験場：ほかの生徒は書けない・読めない', async () => { await assertFails(bob.ref(TP('last/life')).set({ f: 1, u: TS })); await assertFails(bob.ref(TP()).get()); });
+await t('試験場：本人と先生は読める', async () => { await assertSucceeds(alice.ref(TP()).get()); await assertSucceeds(teacher.ref(TP()).get()); });
+await t('試験場：best は前より大きいときだけ', () => assertFails(alice.ref(TP('best/life')).set({ f: 10, u: TS })));
+await t('試験場：u が now でないと書けない', () => assertFails(alice.ref(TP('last/life')).set({ f: 3, u: Date.now() - 5000 })));
+await t('試験場：1階に2秒より速くは上がれない（始めて10秒で13階はだめ）', async () => { await runAgo(10000); await assertFails(alice.ref(TP('best/life')).set({ f: 13, u: TS })); await runAgo(60000); await assertSucceeds(alice.ref(TP('best/life')).set({ f: 13, u: TS })); });
+await t('試験場：階は16まで・run と別の塔には書けない', async () => { await runAgo(600000); await assertFails(alice.ref(TP('best/life')).set({ f: 17, u: TS })); await assertFails(alice.ref(TP('best/earth')).set({ f: 3, u: TS })); });
+await t('試験場：合格スタンプは最上階（16）を突破したときだけ', async () => { await assertFails(alice.ref(TP('stamp/life')).set(true)); await assertSucceeds(alice.ref(TP()).update({ 'best/life': { f: 16, u: TS }, 'stamp/life': true })); });
+await t('試験場：ua は減らない・正解は解いた数をこえない・1回に120問まで', async () => {
+  await assertFails(alice.ref(TP('ua/plant')).set({ a: 20, c: 10 }));
+  await assertFails(alice.ref(TP('ua/plant')).set({ a: 40, c: 41 }));
+  await assertFails(alice.ref(TP('ua/plant')).set({ a: 200, c: 30 }));
+  await assertFails(alice.ref(TP('ua/plant')).set({ a: 31, c: 23 }));   // 1問ふえて正解が2つふえる
+  await assertSucceeds(alice.ref(TP('ua/plant')).set({ a: 40, c: 25 }));
+});
+await t('試験場：知らない項目は書けない', () => assertFails(alice.ref(TP('cheat')).set(1)));
+await t('試験場：本人は記録を消せない・先生は消せる', async () => { await assertFails(alice.ref(TP()).set(null)); await assertSucceeds(teacher.ref(TP()).set(null)); });
+await t('試験場：チーム戦の記録（trialCls）は先生だけ', async () => { await assertSucceeds(teacher.ref(P('trialCls/1-2/sage')).set({ f: 7, u: TS })); await assertFails(alice.ref(P('trialCls/1-2/sage')).set({ f: 99, u: TS })); await assertFails(alice.ref(P('trialCls')).get()); });
+
 console.log(`\n${pass} 件成功 / ${fail} 件失敗`);
 await env.cleanup();
 process.exit(fail ? 1 : 0);

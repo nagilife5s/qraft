@@ -102,20 +102,20 @@ test('受験の塔はいまは隠す：3年の地図に入口が出ない', asyn
   await expect(p.locator('#wmMap .wm-node').first()).toBeVisible(); await expect(p.locator('[data-wm="tower"]')).toHaveCount(0);
 });
 
-test('C 受験の塔の範囲（先生）：章ごとにチェックして保存。テスト範囲には出ない', async ({ browser }) => {
+test('C 試験場の範囲（先生）：学年ごと・章ごとにチェックして保存。テスト範囲には出ない', async ({ browser }) => {
   await rest('DELETE', `quest/${Y}/ranges/3/juken`);
   const t = await teacher(browser);
-  await t.locator('#tab-q').click(); await t.locator('#qsub button', { hasText: '受験の塔の範囲' }).click();
+  await t.locator('#tab-q').click(); await t.locator('#qsub button', { hasText: '試験場の範囲' }).click();
   await expect(t.locator('#exState')).toContainText('まだ保存していません', { timeout: 15000 });
   const n12 = await t.locator('[data-exk^="1|"], [data-exk^="2|"]').count();
   await expect(t.locator('#exList input:checked')).toHaveCount(n12);
   await t.locator('[data-exk^="3|イオン|第1章"]').check(); await expect(t.locator('#exState')).toContainText('変更があります');
-  await t.locator('#qsub button', { hasText: '問題を見る・直す' }).click(); await t.locator('#qsub button', { hasText: '受験の塔の範囲' }).click(); await expect(t.locator('[data-exk^="3|イオン|第1章"]')).toBeChecked(); await expect(t.locator('#exTbl tr')).toHaveCount(6); await shot(t, 'C-teacher');
+  await t.locator('#qsub button', { hasText: '問題を見る・直す' }).click(); await t.locator('#qsub button', { hasText: '試験場の範囲' }).click(); await expect(t.locator('[data-exk^="3|イオン|第1章"]')).toBeChecked(); await expect(t.locator('#exTbl tr')).toHaveCount(6); await shot(t, 'C-teacher');
   await t.locator('#exSave').click(); await expect(t.locator('#exMsg')).toContainText('保存しました', { timeout: 15000 });
-  const r = await rest('GET', `quest/${Y}/ranges/3/juken`); expect(r.n).toBe('受験の塔'); expect(Object.keys(r.s).length).toBeGreaterThan(200);
+  const r = await rest('GET', `quest/${Y}/ranges/3/juken`); expect(r.n).toBe('試験場'); expect(Object.keys(r.s).length).toBeGreaterThan(200);
   await t.locator('#qsub button', { hasText: 'テスト範囲をつくる' }).click(); await t.locator('#mkTo').selectOption('3');
   await expect(t.locator('#tblRangeMk')).not.toContainText('受験の塔');
-  await t.reload(); await t.locator('#tab-q').click(); await t.locator('#qsub button', { hasText: '受験の塔の範囲' }).click();
+  await t.reload(); await t.locator('#tab-q').click(); await t.locator('#qsub button', { hasText: '試験場の範囲' }).click();
   await expect(t.locator('[data-exk^="3|イオン|第1章"]')).toBeChecked({ timeout: 15000 }); await expect(t.locator('[data-exk^="3|イオン|第2章"]')).not.toBeChecked();
   // 生徒：化学の塔にだけ3年の問題が入る。範囲の一覧には出ない
   const p = await student(browser, 3, 6, 11); await tower(p); await pick(p, 't:chem'); await p.locator('#exGo').click();
@@ -124,6 +124,15 @@ test('C 受験の塔の範囲（先生）：章ごとにチェックして保存
   expect(x.sets.filter((s) => g3.includes(s) && !ok.includes(s))).toEqual([]); expect(x.ranges).not.toContain('juken');
   await t.locator('#exReset').click(); await expect(t.locator('#exMsg')).toContainText('もどしました', { timeout: 15000 });
   expect(await rest('GET', `quest/${Y}/ranges/3/juken`)).toBe(null);
+  // 学年ごと（2026-12-04 試験場）：1年にすると、1年の章だけが出る。保存は ranges/1/juken
+  await rest('DELETE', `quest/${Y}/ranges/1/juken`);
+  await t.locator('#exG [data-g="1"]').click();
+  await expect(t.locator('#exState')).toContainText('1年：まだ保存していません', { timeout: 15000 });
+  expect(await t.locator('[data-exk^="2|"], [data-exk^="3|"]').count()).toBe(0);
+  await expect(t.locator('#exList input:checked')).toHaveCount(0);
+  await t.locator('#exList [data-exk^="1|"]').first().check(); await t.locator('#exSave').click(); await expect(t.locator('#exMsg')).toContainText('保存しました', { timeout: 15000 });
+  const r1 = await rest('GET', `quest/${Y}/ranges/1/juken`); expect(Object.keys(r1.s).length).toBeGreaterThan(0);
+  await rest('DELETE', `quest/${Y}/ranges/1/juken`);
   expect(t.errs.concat(p.errs)).toEqual([]);
 });
 

@@ -105,6 +105,7 @@
   .rkkv { display:grid; grid-template-columns:auto 1fr; gap:.15em .8em; font-size:.92em; }
   .rksk { display:flex; justify-content:space-between; font-size:.9em; padding:.1em 0; } .rksk.no { color:#b5afcc; } .rkstar { color:#f0a500; }
   .rkchips span { display:inline-block; background:#f2effd; border-radius:999px; padding:.1em .7em; margin:.15em .2em 0 0; font-size:.85em; }
+  .rktr { border-collapse:collapse; font-size:.85em; margin-top:.3em; } .rktr th, .rktr td { border-bottom:1px solid #eee9fa; padding:.15em .5em; text-align:left; }
   .mksrow { border-bottom:1px solid #ece7fb; }
   .mkshead { display:flex; align-items:center; gap:.6em; padding:.45em .7em; cursor:pointer; }
   .mkshead:hover { background:#f6f2ff; } .mksrow.on > .mkshead { background:#e8e0ff; }
@@ -166,7 +167,7 @@
 </section>
 <!-- ============================================================ 問題 -->
 <section role="tabpanel" id="p-q" aria-labelledby="tab-q" hidden>
-  <div class="qsub" id="qsub"><button type="button" class="mkpill on" data-qs="edit" aria-pressed="true">問題を見る・直す</button><button type="button" class="mkpill" data-qs="mk" aria-pressed="false">テスト範囲をつくる</button><button type="button" class="mkpill" data-qs="ex" aria-pressed="false">受験の塔の範囲</button></div>
+  <div class="qsub" id="qsub"><button type="button" class="mkpill on" data-qs="edit" aria-pressed="true">問題を見る・直す</button><button type="button" class="mkpill" data-qs="mk" aria-pressed="false">テスト範囲をつくる</button><button type="button" class="mkpill" data-qs="ex" aria-pressed="false">試験場の範囲</button></div>
   <div id="q-edit">
   <div class="note">問題をえらぶと、問題文・選択肢（✓が正解）・解説・図を見られます。「直す」で、問題文・選択肢・正解・解説を直せます。直したものは<b>すぐに</b>家庭練習・クラシック・リカリア・ひとりで冒険・なかまと冒険に出ます（もとの問題データは変わりません。あとでまとめて原本に書きもどします）。
     <div id="edSum"></div></div>
@@ -175,12 +176,13 @@
     <div id="qView"><div class="note">左の一覧から問題セットをえらんでください。</div></div>
   </div>
   </div>
-  <!-- 受験の塔の範囲（3年。章ごとにチェック。2026-12-04） -->
+  <!-- 試験場の範囲（学年ごと。章ごとにチェック。2026-12-04。もとは3年だけの「受験の塔の範囲」） -->
   <div id="q-ex" hidden>
-    <div class="note" style="margin-bottom:.8em">3年生の「ひとりで冒険」の受験の塔に出す章にチェックを付けます（<b>習った所まで</b>）。授業が進んだら、章を足して保存します。保存していない間は、1・2年の全部が出ます。「難問」は、計算・実験の考察・説明をえらぶ問題です。</div>
+    <div class="note" style="margin-bottom:.8em">「天空の試験場」に出す章を、学年ごとにチェックします（<b>習った所まで</b>）。授業が進んだら、章を足して保存します。保存していない間は「前の学年の全部＋その学年でクラスが進んだ単元」が出ます。「難問」は、計算・実験の考察・説明をえらぶ問題です。</div>
+    <div class="mkbar">出す学年 <span id="exG"><button type="button" class="mkpill" data-g="1">1年</button> <button type="button" class="mkpill" data-g="2">2年</button> <button type="button" class="mkpill on" data-g="3">3年</button></span></div>
     <div class="mklist" id="exList" style="min-height:0;max-height:calc(100vh - 24em)">読み込み中…</div>
     <div style="overflow:auto"><table id="exTbl" style="margin:.6em 0"></table></div>
-    <div class="mktray"><span id="exState"></span><button type="button" class="save" id="exSave">この範囲を保存する</button><button type="button" id="exReset">保存を消す（1・2年の全部にもどす）</button><span id="exMsg" role="status"></span></div>
+    <div class="mktray"><span id="exState"></span><button type="button" class="save" id="exSave">この範囲を保存する</button><button type="button" id="exReset">保存を消す（はじめの状態にもどす）</button><span id="exMsg" role="status"></span></div>
   </div>
   <!-- テスト範囲を、問題の一覧から作る（2026-11-17） -->
   <div id="q-mk" hidden>
@@ -249,6 +251,7 @@
 <script type="module">
 import { loadHomeSets, signIn, db, ref, set, get, remove, loadQEdits, mountSetPicker, zoomImage } from './lib.js?v=20261204180000';
 import { EX, EX_ID, chKey, exChapters, exSets, exCount, exLack } from './exam-tower.js?v=20261204180000';
+import { TR, TR_TOP, trChapters, trRank } from './trial.js?v=20261204180000';
 import { loadHard } from './hardq.js?v=20261204180000';
 import { fiscalYear, makeCode } from './quest.js?v=20261204180000';
 import { gotList, UNITS, LV_MAX, JOBS, expToNext, statsOf, weaponName, armorName, ITEMS, learned, rankOf, heroImg, migrateChar, upName, zkCount, ZK_N, uraName, extraTitles, czkOf } from './rikaria-data.js?v=20261204180000';
@@ -713,18 +716,19 @@ $('mkSave').onclick = async function () {
     $('mkSave').disabled = false;
   }
 };
-/* ------------------------------------------------------------ 受験の塔の範囲（2026-12-04）。保存は quest/<年度>/ranges/3/juken = { n, u, s }。テスト範囲の一覧には出さない */
-var EXT = { c: null, saved: false, H: null, dirty: false };   /* dirty＝チェックを変えて、まだ保存していない */
+/* ------------------------------------------------------------ 試験場の範囲（2026-12-04）。保存は quest/<年度>/ranges/<学年>/juken = { n, u, s }。テスト範囲の一覧には出さない。
+ * 3年の分は、旧「受験の塔」（隠してある）も同じものを読む */
+var EXT = { c: null, saved: false, H: null, dirty: false, g: 3 };   /* dirty＝チェックを変えて、まだ保存していない */
 async function exOpen() {
   if (EXT.dirty) return;   /* ほかのタブを見てもどっても、変えたチェックを消さない */
   $('exMsg').textContent = ''; EXT.H = await loadHard() || {};
-  try { var v = (await get(ref(db, 'quest/' + QY + '/ranges/3/' + EX_ID))).val(); EXT.saved = !!v; EXT.c = exChapters(HS, v); exTabDraw(); $('exSave').disabled = false; }
+  try { var v = (await get(ref(db, 'quest/' + QY + '/ranges/' + EXT.g + '/' + EX_ID))).val(); EXT.saved = !!v; EXT.c = trChapters(HS, v, EXT.g, null); exTabDraw(); $('exSave').disabled = false; }
   catch (e) { $('exMsg').textContent = '読めませんでした: ' + e.message; $('exSave').disabled = true; }
 }
 function exOn() { return HS.filter(function (s) { return EXT.c[chKey(s)]; }); }
 function exTabDraw() {
   var h = '';
-  [1, 2, 3].forEach(function (gr) {
+  [1, 2, 3].filter(function (gr) { return gr <= EXT.g; }).forEach(function (gr) {   /* まだ習わない上の学年は出さない */
     h += '<div class="mkuh">' + gr + '年<button type="button" data-exall="' + gr + '">' + gr + '年を全部</button><button type="button" data-exnone="' + gr + '" style="margin-left:.8em">' + gr + '年を全部はずす</button></div>';
     var G = HS.filter(function (s) { return s.grade === gr; }), us = []; G.forEach(function (s) { if (us.indexOf(s.unit) < 0) us.push(s.unit); });
     us.forEach(function (un) {
@@ -738,10 +742,10 @@ function exTabDraw() {
     });
   });
   var box = $('exList'), top = box.scrollTop; box.innerHTML = h; box.scrollTop = top;
-  var on = exOn(), t = '<tr><th>塔</th><th>一問一答</th><th>難問</th><th>むずかしい（8割）にしたとき</th></tr>';
-  EX.forEach(function (x) { var ss = on.filter(function (s) { return !x.f || s.field === x.f; }), c = exCount(ss, EXT.H); t += '<tr><td>' + x.n + '</td><td>' + c.n + '</td><td>' + c.h + '</td><td>' + (exLack(ss, EXT.H, 'hard') || (c.n + c.h ? '足りています' : '問題がありません')) + '</td></tr>'; });
+  var on = exOn(), t = '<tr><th>塔</th><th>一問一答</th><th>難問</th><th>11階より上（難問6割）</th></tr>';
+  TR.forEach(function (x) { var ss = on.filter(function (s) { return !x.f || s.field === x.f; }), c = exCount(ss, EXT.H); t += '<tr><td>' + x.n + '</td><td>' + c.n + '</td><td>' + c.h + '</td><td>' + (exLack(ss, EXT.H, 'hard') || (c.n + c.h ? '足りています' : '問題がありません')) + '</td></tr>'; });
   $('exTbl').innerHTML = t;
-  $('exState').textContent = EXT.dirty ? '⚠ 変更があります。保存するまで生徒には出ません' : EXT.saved ? '保存した範囲を出しています' : 'まだ保存していません（1・2年の全部が出ます）';
+  $('exState').textContent = EXT.dirty ? '⚠ 変更があります。保存するまで生徒には出ません' : EXT.saved ? EXT.g + '年：保存した範囲を出しています' : EXT.g + '年：まだ保存していません（前の学年の全部＋クラスが進んだ単元が出ます）';
   $('exSave').disabled = !on.length; $('exReset').hidden = !EXT.saved;
 }
 $('exList').onclick = function (e) {
@@ -750,16 +754,21 @@ $('exList').onclick = function (e) {
 };
 $('exList').onchange = function (e) { var k = e.target.dataset.exk; if (!k) return; if (e.target.checked) EXT.c[k] = true; else delete EXT.c[k]; EXT.dirty = true; $('exMsg').textContent = ''; exTabDraw(); var b = $('exList').querySelector('[data-exk="' + CSS.escape(k) + '"]'); if (b) b.focus({ preventScroll: true }); };
 $('exSave').onclick = async function () {
-  var rv = { n: '受験の塔', u: {}, s: {} };
+  var rv = { n: '試験場', u: {}, s: {} };
   exOn().forEach(function (s) { rv.s[s.id] = true; var t = UNITS.filter(function (k) { return k.g === s.grade && k.unit === s.unit; })[0]; if (t) rv.u[t.id] = true; });
   if (!Object.keys(rv.u).length) rv.u[UNITS[0].id] = true;   /* u は、ルールで1つ以上いる（塔では使わない） */
   $('exSave').disabled = true; $('exMsg').textContent = '保存しています…';
-  try { await set(ref(db, 'quest/' + QY + '/ranges/3/' + EX_ID), rv); EXT.saved = true; EXT.dirty = false; $('exMsg').textContent = '保存しました。生徒は、次に入り直したときから新しい範囲になります'; } catch (e) { $('exMsg').textContent = '保存できませんでした: ' + e.message; }
+  try { await set(ref(db, 'quest/' + QY + '/ranges/' + EXT.g + '/' + EX_ID), rv); EXT.saved = true; EXT.dirty = false; $('exMsg').textContent = '保存しました。生徒は、次に入り直したときから新しい範囲になります'; } catch (e) { $('exMsg').textContent = '保存できませんでした: ' + e.message; }
   exTabDraw();
 };
 $('exReset').onclick = async function () {
-  if (!confirm('保存した範囲を消して、1・2年の全部にもどしますか？')) return;
-  try { await remove(ref(db, 'quest/' + QY + '/ranges/3/' + EX_ID)); EXT.saved = false; EXT.dirty = false; EXT.c = exChapters(HS, null); exTabDraw(); $('exMsg').textContent = '1・2年の全部にもどしました'; } catch (e) { $('exMsg').textContent = '消せませんでした: ' + e.message; }
+  if (!confirm(EXT.g + '年の保存した範囲を消して、はじめの状態にもどしますか？')) return;
+  try { await remove(ref(db, 'quest/' + QY + '/ranges/' + EXT.g + '/' + EX_ID)); EXT.saved = false; EXT.dirty = false; EXT.c = trChapters(HS, null, EXT.g, null); exTabDraw(); $('exMsg').textContent = 'はじめの状態（前の学年の全部＋クラスが進んだ単元）にもどしました'; } catch (e) { $('exMsg').textContent = '消せませんでした: ' + e.message; }
+};
+$('exG').onclick = function (e) {
+  var b = e.target.closest('[data-g]'); if (!b || +b.dataset.g === EXT.g) return;
+  if (EXT.dirty && !confirm('保存していない変更があります。捨てて学年を切りかえますか？')) return;
+  EXT.g = +b.dataset.g; EXT.dirty = false; $('exG').querySelectorAll('[data-g]').forEach(function (x) { x.classList.toggle('on', x === b); }); exOpen();
 };
 /* 問題タブの中の切りかえ（見る・直す／テスト範囲をつくる） */
 $('qsub').onclick = function (e) {
@@ -788,9 +797,9 @@ async function rkLoad() {
   $('rkMsg').textContent = '読み込み中…'; $('rkTb').innerHTML = ''; $('rkSum').innerHTML = '';
   for (var n = 1; n <= 40; n++) (function (n) {
     var sid = g + '-' + c + '-' + n;
-    jobs.push(Promise.all([get(ref(db, 'quest/' + QY + '/chars/' + sid)), get(ref(db, 'quest/' + QY + '/keys/' + sid))]).then(function (r) {
+    jobs.push(Promise.all([get(ref(db, 'quest/' + QY + '/chars/' + sid)), get(ref(db, 'quest/' + QY + '/keys/' + sid)), get(ref(db, 'quest/' + QY + '/trial/' + sid)).catch(function () { return { val: function () { return null; } }; })]).then(function (r) {
       var ch = r[0].val(); if (ch) migrateChar(ch);
-      if (ch || r[1].exists()) out.push({ no: n, ch: ch });
+      if (ch || r[1].exists()) out.push({ no: n, ch: ch, tr: r[2].val() });   /* tr＝天空の試験場の記録（2026-12-04） */
     }));
   })(n);
   var czk = {}; jobs.push(get(ref(db, 'quest/' + QY + '/czk/' + g + '-' + c)).then(function (r) { czk = r.val() || {}; }));   /* クラスの図鑑（2026-11-20） */
@@ -814,6 +823,10 @@ function rkDraw() {
   /* クラスの図鑑（2026-11-20）：単元ごとに、クラスでうめた数と戦った人の数（みんなでうめる目標。順位は出さない） */
   var cz = us.map(function (u) { var o = czkOf((RK.czk || {})[u.id]); return '<span>' + (o.got === ZK_N ? '🚩 ' : '') + rkEsc(u.unit) + ' ' + o.got + '/' + ZK_N + '（' + o.people + '人）</span>'; }).join('');
   if (RK.list.length) $('rkSum').innerHTML += '<div style="flex-basis:100%">クラスの図鑑 <span class="rkchips">' + cz + '</span></div>';
+  /* 天空の試験場：クラス全体の単元正答率（低い順・問題数つき）。順位は出さない（2026-12-04） */
+  var cu = {}; RK.list.forEach(function (x) { var ua = (x.tr && x.tr.ua) || {}; Object.keys(ua).forEach(function (u) { var o = cu[u] = cu[u] || { a: 0, c: 0, p: 0 }; o.a += ua[u].a || 0; o.c += ua[u].c || 0; o.p++; }); });
+  var cl = Object.keys(cu).map(function (u) { return { u: u, a: cu[u].a, c: cu[u].c, p: cu[u].p, r: cu[u].a ? cu[u].c / cu[u].a : 0 }; }).sort(function (a, b) { return a.r - b.r; });
+  if (RK.list.length) $('rkSum').innerHTML += '<div style="flex-basis:100%" id="rkTrCls">天空の試験場・クラスの単元正答率（参考値。評定・観点別評価には使いません） ' + (cl.length ? '<span class="rkchips">' + cl.map(function (x) { return '<span' + (x.a < 20 ? ' style="opacity:.6" title="問題数が少ないので参考"' : x.r < .6 ? ' style="color:#b3261e;font-weight:700"' : '') + '>' + rkEsc(trUnitName(x.u)) + ' ' + Math.round(x.r * 100) + '%（' + x.a + '問・' + x.p + '人）</span>'; }).join('') + '</span>' : '<span class="mut">まだ記録がありません</span>') + '</div>';
   $('rkHd').innerHTML = RK_COLS.map(function (x) { return '<th data-k="' + x[0] + '"' + (x[0] === 'eq' ? '' : ' aria-sort="' + (x[0] === RK.key ? (RK.dir > 0 ? 'ascending' : 'descending') : 'none') + '"') + '>' + x[1] + (x[0] === RK.key ? (RK.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('');
   var rows = RK.list.slice().sort(function (a, b) { var x = rkVal(a, RK.key), y = rkVal(b, RK.key); return ((x > y) - (x < y)) * RK.dir || a.no - b.no; });
   $('rkTb').innerHTML = rows.map(function (s) {
@@ -843,7 +856,17 @@ function rkDetail() {
     '<h4>ひとりで倒したボス</h4><div class="rkchips">' + rkUnits().map(function (u) { return '<span style="' + (bc[u.id] ? '' : 'opacity:.45') + '">' + (bc[u.id] ? '👑 ' : '') + rkEsc(u.unit) + '</span>'; }).join('') + '</div>' +
     '<h4>図鑑（倒した敵）</h4><div class="rkchips"><span>' + zkGot + ' / ' + zkAll + '</span>' + rkUnits().map(function (u) { return '<span>' + rkEsc(u.unit) + ' ' + zkCount(c, u.id) + '/' + ZK_N + '</span>'; }).join('') + '</div>' +
     '<h4>裏ボス（ひとりで倒した）</h4><div class="rkchips">' + (rkUnits().filter(function (u) { return ub[u.id]; }).map(function (u) { var b = (c.ubb || {})[u.id]; return '<span>👁 ' + rkEsc(uraName(u)) + (b ? '　ベスト：まちがい ' + b.m + '・' + b.q + '問' : '') + '</span>'; }).join('') || 'なし') + '</div>' +   /* 自己ベスト ubb（2026-11-20） */
-    '<h4>称号</h4><div class="rkchips">' + ttl + '</div>';
+    '<h4>称号</h4><div class="rkchips">' + ttl + '</div>' + trDetail(s.tr);
+}
+/* 天空の試験場（2026-12-04）：本人と同じ成績表（塔ごとの最高階・ランク・単元正答率）。参考値 */
+function trUnitName(id) { var u = UNITS.filter(function (x) { return x.id === id; })[0]; return u ? u.g + '年 ' + u.unit : id; }
+function trDetail(t) {
+  t = t || {};
+  var best = t.best || {}, last = t.last || {}, st = t.stamp || {}, ua = t.ua || {};
+  var tw = TR.map(function (T) { var b = (best[T.id] || {}).f || 0, l = last[T.id]; return '<span>' + T.ic + ' ' + T.n + '：' + (b ? (st[T.id] ? '🎖 ' : '') + '最高 ' + (b >= TR_TOP ? '最上階' : b + '階') + '・' + trRank(b) + 'ランク' + (l ? '（前回 ' + l.f + '階）' : '') : 'まだ') + '</span>'; }).join('');
+  var rows = Object.keys(ua).map(function (u) { return { u: u, a: ua[u].a || 0, c: ua[u].c || 0 }; }).sort(function (a, b) { return a.c / Math.max(1, a.a) - b.c / Math.max(1, b.a); });
+  var tb = rows.length ? '<table class="rktr"><tr><th>単元</th><th>正答率</th><th>問題数</th></tr>' + rows.map(function (r) { return '<tr><td>' + rkEsc(trUnitName(r.u)) + '</td><td>' + Math.round(r.c / Math.max(1, r.a) * 100) + '%</td><td>' + r.a + '問' + (r.a < 5 ? '（参考）' : '') + '</td></tr>'; }).join('') + '</table>' : '<div class="mut">まだ記録がありません</div>';
+  return '<h4 id="rkTr">天空の試験場（参考値。評定には使わない）</h4><div class="rkchips">' + tw + '</div>' + tb;
 }
 $('rkG').onclick = function (e) { var b = e.target.closest('.mkpill'); if (!b) return; RK.g = +b.dataset.g; RK.sel = 0; rkPills(); rkLoad(); };
 $('rkC').onclick = function (e) { var b = e.target.closest('.mkpill'); if (!b) return; RK.c = +b.dataset.c; RK.sel = 0; rkPills(); rkLoad(); };

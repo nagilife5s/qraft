@@ -177,7 +177,7 @@
 <section class="screen" id="s-world" style="padding:1.2em 1.6em;gap:.8em;background:#1a1238">
   <div class="row">
     <div class="grow"><div class="q-sub" id="wmSub"></div><div class="q-title" style="white-space:nowrap">冒険の地図</div></div>
-    <div class="wm-tabs seg" id="wmTabs"><button type="button" data-v="1">1年</button><button type="button" data-v="2">2年</button><button type="button" data-v="3">3年</button></div>
+    <div class="wm-tabs seg" id="wmTabs"><button type="button" data-v="1">1年</button><button type="button" data-v="2">2年</button><button type="button" data-v="3">3年</button><button type="button" data-v="4" id="wmTr" class="hide">試験場</button></div>
     <div class="panel" style="width:22em;padding:.6em 1em"><div class="wm-year" id="wmYear"></div></div>
     <button class="btn ghost" id="wmBack">町へもどる</button>
   </div>
@@ -208,6 +208,7 @@
 
 <!-- 戦闘 -->
 <section class="screen" id="s-battle">
+  <div class="tr-pop hide" id="trPop" role="dialog" aria-modal="true" aria-label="天空の試験場"></div>
   <div class="bt-bg"></div>
   <div class="bt-top">
     <span class="pill" id="bArea" style="background:rgba(18,10,48,.7);color:#fff"></span>
@@ -238,7 +239,7 @@ import { bgm, preload } from './sound.js?v=20261204180000';
 import { dungeonArt, autoTorches } from './dungeon-art.js?v=20261204180000';
 import { townArt } from './town-art.js?v=20261204180000';
 import { dgBuild, DG_FLOORS } from './dungeon5.js?v=20261204180000';
-import { loadHomeSets, signIn, db, ref, set, get, $, el, showScreen, shuffle, prepareQuestion, maskOf, isMaskCorrect, nextQ, requeueQ, isTextCorrect, mountSetPicker, loadQEdits, applyQEdits, makeAdvLog, makeQStat, weakQueue, qstOf } from './lib.js?v=20261204180000';
+import { loadHomeSets, signIn, db, ref, set, get, update, $, el, showScreen, shuffle, prepareQuestion, maskOf, isMaskCorrect, nextQ, requeueQ, isTextCorrect, mountSetPicker, loadQEdits, applyQEdits, makeAdvLog, makeQStat, weakQueue, qstOf } from './lib.js?v=20261204180000';
 import { addExp, expToNext, migrateChar, newChar, JOBS as RJOBS, JOB_KEYS, LEARN, RANK_POW, RANK_SEC, LOAD_N, ELEMS, ELEM, UNITS,
          heroImg, fieldImg, skillName, rankOf, rankCost, canRankUp, rankUp, spUsed, loadoutOf, weakOf, statsOf, unitOf, zakoImg, bossImg, battleBg, gearImg, itemImg, iconHtml,
          UP_PRICE, UP_MAX, upOf, canSmith, upName, zkAdd, zkBit, zkHas, zkCount, zkList, ZK_N, zkTitle, URA, uraName, uraTitle, extraTitles, unitsOf,
@@ -248,6 +249,7 @@ import { fxImg } from './rikaria-view.js?v=20261204180000';
 import { CARDS, CD_UNITS, CD_GOLD, cdN, cdHas, cdCount, cdAdd, cdRoll, cdBonusDue, cdTitle, cdTitles } from './rikaria-cards.js?v=20261204180000';
 import { EX, EX_ID, EX_FLOORS, exOf, exDf, exSets, exCount, exLack, exPick, exRate, exFloor, exDone, exSave } from './exam-tower.js?v=20261204180000';
 import { loadHard, makePool } from './hardq.js?v=20261204180000';
+import { TR, TR_TOP, TR_TIER, TR_HR, trOf, trBoss, trTier, trHpK, trHit, trRank, trNext, trCap, trGoal, trOffer, trAdd, trRows, trTierSum, trReview, trSets, trUa } from './trial.js?v=20261204180000';
 import { DIFF, QDIFF } from './rikaria-data.js?v=20261204180000';
 import { fiscalYear, ENEMIES, TOWN, TOWN_DEFAULT,
          weaponList, armorList, weaponName, armorName, TOWN_MAX, soloDayCap, dayNo, ITEMS, ITEM_KEYS, FACS, RESPEC_COST, JOBCHG_GOLD, ensureOwner, battleGuide,
@@ -255,14 +257,17 @@ import { fiscalYear, ENEMIES, TOWN, TOWN_DEFAULT,
 
 /* 受験の塔は、新しいエリアとして作り直すので入口を出さない（本人 2026-12-04）。コードは残す。画面テストだけ ?emu=1&tower=1 で出す */
 var EX_ON = /emu=1/.test(location.search) && /[?&]tower=1/.test(location.search);
+/* 天空の試験場（2026-12-04）：本人に見せるまでは隠す。?emu=1（画面テスト）か ?trial=1 のときだけタブを出す */
+var TR_ON = /emu=1/.test(location.search) || /[?&]trial=1/.test(location.search);
+var TRD = null, TRN = null;   /* TRD＝読みこんだ記録（quest/<年度>/trial/<番号>）・TRN＝挑戦中のようす（保存は終わりに1回） */
 var EXR = null, EXS = { t: 'phys', df: 'normal', q: 'normal' }, HARDJ = null;   /* 受験の塔：先生の範囲・えらんだもの・難問の一覧 */
 var Y = fiscalYear(), me = { g: 0, c: 0, n: 0 }, sid = '', ch = null, CLS = {}, SETS = [], AREAS = [], look = 'a', job = 'mage';
 var curArea = null, HP = 0, MP = 0, RANGES = {};
 /* 冒険の記録（先生の記録画面へ）。エリアに入ってから町にもどるまでを1件で書く（2026-11-17） */
 var ADV = makeAdvLog('q', function () { return sid; }, function () { return Y; });
 var QST = makeQStat(function () { return sid; }, function () { return Y; });   /* 生徒ごとの問題の色（まちがえた・まだの問題を多めに出す。2026-11-19） */
-addEventListener('pagehide', function () { if (B && B.pend) QST.skip(B.pend); ADV.flush(); });
-document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && ADV.count) { ADV.flush(); if (curArea) ADV.start(advUnit()); } });
+addEventListener('pagehide', function () { if (B && B.pend) QST.skip(B.pend); ADV.flush(); if (TRN && !TRN.end) trSave(); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'hidden') return; if (TRN && !TRN.end) trSave(); if (ADV.count) { ADV.flush(); if (curArea) ADV.start(advUnit()); } });   /* 試験場：画面を閉じたら、そこまでを残す（挑戦は続く） */
 /* 曲（はじめは鳴らさない。「🔊 音楽」で鳴らす。端末ごとに覚える。2026-11-16）。場面が変わったときだけ切りかえる */
 var MUS = null, MUS_ON = false;
 try { MUS_ON = localStorage.getItem('qraft.quest.bgm') === 'on'; } catch (e) {}
@@ -291,6 +296,7 @@ var ELM = 'fire';   /* 精霊使いの今の精霊 */
 /* 敵のタイプ（苦手な精霊を決める）。工房の6体は rikaria-data.js の単元の表から */
 /* エリアの敵は、その単元のワスレモノ6体（チーム戦と同じ絵・名前・タイプ。2026-11-13）。前はどの学年も1年の工房の6体だった */
 function isEx() { return !!(curArea && curArea.ex); }
+function isTr() { return !!(curArea && curArea.tr); }
 function advUnit() { return isEx() ? '' : (unitOfArea(curArea) || {}).id; }   /* 受験の塔は、借りている単元の名前で記録しない */
 function unitOfArea(a) { return unitOf(a.g, a.unit); }
 function foeOf(a, k) { return zakoOf(unitOfArea(a), k); }   /* k：0〜11 ノーマル・12〜14 レア（2026-11-20） */
@@ -1144,6 +1150,9 @@ $('goHome').onclick = function () { if (FD.key === 'area' && !FD.busy) enterTown
 $('wmBack').onclick = function () { if (FD.key === 'area') { enterTown([31, 11]); return; } showScreen('s-town'); setTimeout(drawMap); };
 function drawWorld() {
   wmG = wmG || me.g;
+  $('wmTr').classList.toggle('hide', !TR_ON);
+  if (wmG === 4 && TR_ON) { $('wmTabs').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === '4'); }); $('wmHint').classList.add('hide'); drawTrial(); return; }
+  if (wmG === 4) wmG = me.g;
   $('wmSub').textContent = me.g + '年' + me.c + '組 ・ ' + wmG + '年の単元' + (wmG !== me.g ? '（どの学年でも入れる）' : '');
   $('wmTabs').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', Number(b.dataset.v) === wmG); });
   $('wmHint').classList.toggle('hide', !wmPick);
@@ -1441,6 +1450,15 @@ async function qsOf(id) {
 async function poolOf(a) {
   var src = a.src || { k: 'unit' }, key = a.id + '|' + JSON.stringify(src);
   if (POOLS[key]) return POOLS[key];
+  if (src.k === 'tr') {   /* 天空の試験場：習った範囲のセットから（1回に60セットまで）。難問の割合は階ごとに pool.hr を変える（trFloor） */
+    HARDJ = await loadHard();
+    var ts = exPick(trSetsOf(trOf(src.t)), HARDJ, 'hard', 60), tp = [];
+    (await Promise.all(ts.map(function (x) { return qsOf(x.id); }))).forEach(function (q) { tp = tp.concat(q); });
+    await QST.load(ts.map(function (x) { return x.id; }));
+    var tm = makePool(tp, HARDJ ? .3 : null, HARDJ);
+    if (!tm.pool.length) return { q: [], queue: [] };
+    POOLS[key] = { q: tm.pool, queue: [], mix: 0, n: tm.n, h: tm.h }; return POOLS[key];
+  }
   if (src.k === 'ex') {   /* 受験の塔：範囲のセットから（1回に60セットまで）。難問の割合は makePool と nextQ が守る */
     HARDJ = await loadHard();
     var es = exPick(exSets(SETS, EXR, exOf(src.t).f), HARDJ, src.q, 60), ep = [];
@@ -1519,14 +1537,17 @@ async function startBattle(mob, boss, ura) {
   var udx = FD.dg && FD.dg.ud ? udX(FD.dg.fl) : 1; max = Math.round(max * udx); var exd = isEx() ? exDf(curArea.ex.df) : null; if (exd) max = Math.max(1, Math.round(max * exd.hp));   /* 裏ダンジョン：深いほど強い（2026-11-23） */   /* 裏ボスはボスの2倍（ふつうの敵の6倍） */   /* 敵の強さは自分のレベルに合わせる（単元の学年ではない） */
   /* fx＝続いている効果。t は「あと何問」。stun・slow は敵の攻撃の回数 */
   var foe = boss ? { n: ura ? uraName(unitOfArea(curArea)) : unitOfArea(curArea).boss.n, t: unitOfArea(curArea).boss.t, img: bossImg(unitOfArea(curArea)) } : foeOf(curArea, mob.id);
-  B = { mob: mob, boss: !!boss, ura: !!ura, rk: rk, udx: udx, exd: exd, e: foe, hp: max, max: max, streak: 0, nm: 0, nq: 0,   /* nm まちがい・nq 答えた問題（裏ボスの自己ベスト。2026-11-20） */
+  var trf = isTr() && TRN ? TRN.fl : 0;   /* 天空の試験場：敵の強さは自分の強さ×階の係数。試験官の絵は塔ごと */
+  if (trf) { max = Math.max(1, Math.round(soloEnemyHp(1, ch.lv) * trHpK(trf))); if (boss) foe = { n: (trBoss(trf) === 'top' ? '大試験官' : '試験官') + '・' + curArea.tr.n.replace(/の大?塔$/, ''), t: foe.t, img: 'img/rikaria/trial/boss-' + curArea.tr.id + '.webp' }; }
+  B = { mob: mob, boss: !!boss, ura: !!ura, rk: rk, udx: udx, exd: exd, tr: trf ? { fl: trf, hit: trHit(trf) } : null, e: foe, hp: max, max: max, streak: 0, nm: 0, nq: 0,   /* nm まちがい・nq 答えた問題（裏ボスの自己ベスト。2026-11-20） */
         P: P, t: foe.t || 'earth',
         chg: 0, bar: 0,   /* chg＝ため（あと何問で強い攻撃）・bar＝バリア（あと何問）。2026-11-21 */
         fx: { guard: null, buff: null, regen: null, counter: null, dot: null, mpRate: 0, stun: 0, slow: 0, nextCrit: 0, keep: 0, reveal: 0, wall: 0, free: 0, prom: 0, q4: 0, inv: 0 } };
-  $('bArea').textContent = (udx > 1 ? '👁 裏 ' + FD.dg.fl + '階 ' : exd ? '🗼 ' + FD.dg.fl + '階 ' + exd.n + ' ' : '') + curArea.name;
-  document.querySelector('#s-battle .bt-bg').style.backgroundImage = "url('" + battleBg(unitOfArea(curArea)) + "')";   /* 背景もその単元の絵 */ $('eimg').src = B.e.img; $('eimg').classList.toggle('ura-img', !!ura); $('ename').textContent = (rk >= 0 ? '★' + RARE.lab[rk] + ' ' : '') + B.e.n; $('enemy').className = 'enemy' + (rk >= 0 ? ' rare r' + (rk === 2 ? 2 : 1) : '');
+  $('bArea').textContent = (trf ? '🏛 ' + (trf === TR_TOP ? '最上階' : trf + '階') + '・' + TR_TIER[trTier(trf)] + ' ' : udx > 1 ? '👁 裏 ' + FD.dg.fl + '階 ' : exd ? '🗼 ' + FD.dg.fl + '階 ' + exd.n + ' ' : '') + curArea.name;
+  document.querySelector('#s-battle .bt-bg').style.backgroundImage = "url('" + (trf ? 'img/rikaria/trial/bg-' + curArea.tr.id + '.webp' : battleBg(unitOfArea(curArea))) + "')";
+  $('s-battle').classList.toggle('tr-hi', trf >= 11);   /* 11階から上は、空の上の演出 */   /* 背景もその単元の絵 */ $('eimg').src = B.e.img; $('eimg').classList.toggle('ura-img', !!ura); $('ename').textContent = (rk >= 0 ? '★' + RARE.lab[rk] + ' ' : '') + B.e.n; $('enemy').className = 'enemy' + (rk >= 0 ? ' rare r' + (rk === 2 ? 2 : 1) : '');
   $('party').innerHTML = '<div class="mate me"><span class="you">あなた</span><img class="hero" src="' + heroImg(ch.j, ch.lk, ch.pr) + '" alt="">' + ch.n + '</div>';
-  showScreen('s-battle'); music(boss ? 'r-boss' : 'r-battle'); drawMe(); await battleGuide('solo');
+  showScreen('s-battle'); music(boss || trf >= 11 ? 'r-boss' : 'r-battle'); drawMe(); await battleGuide('solo');
   if (rk >= 0) { var rb = $('cmd'); rb.textContent = ''; rb.appendChild(el('div', 'banner ok rare-ban' + (rk === 2 ? ' r2' : ''), '✨ ' + (rk === 2 ? '超' : '') + 'レアな敵があらわれた！ ' + B.e.n + 'を倒すと、おたからを落とすかも')); await new Promise(function (r) { setTimeout(r, 1400); }); }
   askQ();   /* はじめての戦闘だけ、たたかい方の案内 */
 }
@@ -1588,7 +1609,8 @@ function nextTurn() {
   setTimeout(function () { if (HP) askQ(); else faint(); }, 1400);
 }
 /* 敵のふつうの攻撃：自分の最大HPの割合（ボス18%・ふつう12%・裏ボス25%）×防具・守り・攻撃ダウン */
-function foeDmg(st) { if (B.fx.inv > 0) return 0; var f = B.fx, d = Math.max(3, st.mhp * (B.ura ? .25 : B.boss ? .18 : .12) * Math.max(st.cut, B.exd ? B.exd.cut : 0) * (B.udx || 1) * (B.exd ? B.exd.hit : 1)); if (f.guard) d *= 1 - f.guard.cut; if (f.slow > 0) { d *= .5; f.slow--; } return d; }
+function foeDmg(st) { if (B.fx.inv > 0) return 0; var f = B.fx, d = Math.max(3, st.mhp * (B.ura ? .25 : B.boss ? .18 : .12) * Math.max(st.cut, B.exd ? B.exd.cut : 0) * (B.udx || 1) * (B.exd ? B.exd.hit : 1));
+  if (B.tr) d = Math.max(2, st.mhp * B.tr.hit * Math.max(st.cut, .75) * (1 - TRN.guard));   /* 試験場：防具の差は小さく（レベル差を小さくする） */ if (f.guard) d *= 1 - f.guard.cut; if (f.slow > 0) { d *= .5; f.slow--; } return d; }
 /* 敵の上に、ひとこと出す（動けない！ など） */
 /* ------------------------------------------------------------ 理科用語カード（2026-11-23。rikaria-cards.js）
  * 単元の問題（単元・裏ダンジョン。マスターと同じ範囲）に正解すると、まだ持っていないカードがときどき落ちる。答えの語と同じカードなら、そのカードが落ちやすい。
@@ -1658,6 +1680,7 @@ function itemBar(box) {
 function askQ() {
   if (B.ura) B.t = ELEMS[Math.floor(Math.random() * ELEMS.length)];   /* 裏ボスは苦手の精霊が毎ターン変わる */
   var P = B.P, qi = nextQ(P, P.q, QST.st), q = prepareQuestion(P.q[qi], true); q.qi = qi; B.q = q; B.pend = P.q[qi];
+  B.wk = isTr() && qstOf(QST.st, P.q[qi]) === 1;   /* 試験場：苦手マークの問題に正解すると攻撃1.5倍 */
   var box = $('cmd'); box.textContent = ''; box.classList.remove('res-on');
   var qb = el('div', 'qbox'); qb.appendChild(el('span', 'qnum', B.e.n + 'の問題' + (qstOf(QST.st, P.q[qi]) === 1 ? ' 📌' : '') + (q.multi ? '（あてはまるものを すべて）' : '')));
   qb.appendChild(document.createTextNode(q.text));
@@ -1679,15 +1702,21 @@ function askQ() {
       chs.appendChild(b);
     });
     box.appendChild(chs);
+    if (isTr() && TRN.hint > 0 && !q.multi && q.choices.length > 2) {   /* ヒントの書：選択肢を2つに減らす */
+      var hb = el('button', 'btn sub tr-hint', '📜 ヒント（あと' + TRN.hint + '回）'); hb.type = 'button'; hb.id = 'trHint';
+      hb.onclick = function () { TRN.hint--; hb.remove(); var bs = chs.querySelectorAll('button'), wrong = []; bs.forEach(function (b, i) { if (q.correct.indexOf(i) < 0) wrong.push(b); }); shuffle(wrong).slice(1).forEach(function (b) { b.disabled = true; b.classList.add('dim'); }); };
+      box.appendChild(hb);
+    }
     var sub = el('button', 'btn', '答える'); sub.disabled = true; sub.onclick = function () { if (sel) judge(sel, null); };
     if (q.multi) box.appendChild(sub);
   }
-  box.appendChild(itemBar(box));
+  if (!isTr()) box.appendChild(itemBar(box));   /* 試験場は持ち物を使わない（体力の持ちこしを生かす） */
 }
 function judge(mask, text) {
   var q = B.q, ok = q.type === 'text' ? isTextCorrect(text, q.accept) : isMaskCorrect(q, mask), box = $('cmd');
   box.querySelectorAll('button, input').forEach(function (b) { b.disabled = true; });
   box.querySelectorAll('.choices button').forEach(function (b, i) { var c = q.correct.indexOf(i) >= 0, mine = mask != null && !!(mask & (1 << i)); b.classList.remove('sel'); b.classList.add(c ? 'right' : 'dim'); if (c) b.classList.add('ans-ok'); else if (mine) b.classList.add('ans-ng'); });
+  if (isTr()) trTally(B.P.q[q.qi], ok);
   ADV.add(B.P.q[q.qi], ok); QST.mark(B.P.q[q.qi], ok); requeueQ(B.P, q.qi, ok, B.P.q, QST.st); B.pend = null; B.nq++; if (!ok) B.nm++;
   if (/^(unit|ud)$/.test(curArea.src.k) && !MIXQ.has(B.P.q[q.qi]) && mtAdd(ch, unitOfArea(curArea).id, ok)) {   /* 単元マスターの称号（2026-11-23）。手に入れたらすぐ残す */
     if (!ch.tc) ch.tc = unitOfArea(curArea).id;
@@ -1698,7 +1727,7 @@ function judge(mask, text) {
   if (f.prom > 0) { f.prom--; if (!ok) { ok = true; promised = true; popE('🌟 天の約束！'); } }   /* 天の約束：まちがいでも正解あつかい（記録は本当の結果のまま。2026-11-24） */
   if (ok) {
     /* 正解：連続が1つ増え、MPがたまる（魔法使いは1.5ずつ）。そのあと、こうげきか技をえらぶ */
-    B.streak = Math.min(J.streakMax || 99, B.streak + 1); MP = Math.min(st.mmp, MP + (J.mpGain || 1) + (f.mpRate > 0 ? .5 : 0)); drawMe();
+    B.streak = Math.min(J.streakMax || 99, B.streak + 1); MP = Math.min(st.mmp, MP + (J.mpGain || 1) + (f.mpRate > 0 ? .5 : 0) + (B.tr ? TRN.mpx : 0)); drawMe();
     setTimeout(function () {
       box.textContent = ''; box.classList.remove('has-img'); box.appendChild(el('div', 'banner ok', promised ? '🌟 天の約束！ まちがいが正解になった 技をえらぼう' : '✓ せいかい！ 技をえらぼう'));
       if (q.ex) box.appendChild(el('div', 'qex', '💡 ' + q.ex));   /* 解説 */
@@ -1712,8 +1741,9 @@ function judge(mask, text) {
       /* 敵の攻撃は、自分の最大HPの割合（ボス18%・ふつう12%・裏ボス25%）×防具（2026-11-20。ボスに2発で倒されていた） */
       d = foeDmg(st);
       if (wall) d /= 2;
-      d = f.inv > 0 ? 0 : Math.max(1, Math.round(d)); HP = Math.max(0, HP - d); if (d) ouch();
-      msg = '✕ ざんねん… ' + B.e.n + 'の攻撃！ ' + (d ? d + 'のダメージ' : 'でも 聖剣の光で ダメージを受けない！');
+      var wing = !!(B.tr && TRN.wing > 0 && f.inv <= 0); if (wing) TRN.wing--;
+      d = f.inv > 0 || wing ? 0 : Math.max(1, Math.round(d)); HP = Math.max(0, HP - d); if (d) ouch();
+      msg = '✕ ざんねん… ' + B.e.n + 'の攻撃！ ' + (d ? d + 'のダメージ' : wing ? 'でも 天使の羽が守ってくれた！' : 'でも 聖剣の光で ダメージを受けない！');
       if (wall && d && HP > 0) { B.hp = Math.max(0, B.hp - d); msg += '　ホーリーウォールで半分に。' + d + ' はね返した！'; }
       if (f.counter && HP > 0) { var cd = Math.max(1, Math.round(st.atk * soloMult(ch.lv) * f.counter.pow)); B.hp = Math.max(0, B.hp - cd); msg += '　カウンター！ ' + cd + 'のダメージ'; }
     }
@@ -1724,7 +1754,7 @@ function judge(mask, text) {
       box.classList.add('res-on');
       box.appendChild(el('div', 'banner ng', msg));
       if (q.ex) box.appendChild(el('div', 'qex', '💡 ' + q.ex));   /* 解説 */
-      var nx = el('button', 'btn next', HP ? 'つぎへ' : '町へもどる'); nx.style.alignSelf = 'center';
+      var nx = el('button', 'btn next', HP ? 'つぎへ' : isTr() ? '成績表へ' : '町へもどる'); nx.style.alignSelf = 'center';
       nx.onclick = function () { if (HP) nextTurn(); else faint(); };
       if (B.hp <= 0 && HP) nx.onclick = function () { win(); };   /* はね返しで倒した */
       box.appendChild(nx);
@@ -1820,6 +1850,7 @@ function act(i) {
       if (f.nextCrit > 0 && !s.ult) f.nextCrit--;
       if (crit) { d *= s.ult ? 1.3 : 1.8; anyCrit = true; }
       if (s.hpCut && B.boss) d = Math.max(d, B.hp * s.hpCut);   /* 天弓・星墜とし：ボスには、少なくとも今のHPの割合をけずる */
+      if (B.tr) d *= TRN.atk * (B.wk ? 1.5 : 1);   /* 試験場：力の結晶・苦手を克服 */
       d = Math.max(1, Math.round(d)); B.hp = Math.max(0, B.hp - d); total += d; done++;
     }
     if (s.useStreak) B.streak = 0;
@@ -1829,6 +1860,7 @@ function act(i) {
     if (s.stun) { f.stun = Math.max(f.stun, r >= 2 ? 2 : 1); notes.push(B.e.n + 'の動きを止めた'); }
     if (s.slow) f.slow = Math.max(f.slow, 2 + r);
     if (s.dot) f.dot = { d: Math.max(1, Math.round(st.atk * soloMult(ch.lv) * s.dot.pow * P)), t: turnsOf(s.dot.sec, r) };
+    if (B.tr && B.wk) notes.push('📌 苦手を克服！ ×1.5');
     msg += ' ' + (done > 1 ? done + '回で ' : '') + total + 'のダメージ' + (anyCrit ? '　会心の一撃！' : '') + (anyWeak ? '　苦手をついた！' : '');
     var en = $('enemy'); en.classList.remove('hit'); void en.offsetWidth; en.classList.add('hit'); flash(en);
     fxImg(en, i === -1 ? (ATK_FX[ch.j] || elemFx(ELM)) : actFx(i), i === -1 ? 'small' : s.ult ? 'ult' : '', i === -1 ? 600 : s.ult ? 1100 : 900);
@@ -1840,6 +1872,7 @@ function act(i) {
   setTimeout(nextTurn, 1000);
 }
 async function win() {
+  if (B.tr) { trWin(); return; }
   $('enemy').classList.add('down'); music('r-victory');
   var uid0 = unitOfArea(curArea).id, again = B.exd ? exDone(Y, sid, curArea.ex) : !!(ch.bc && ch.bc[uid0]);   /* ボスは、自分がもう倒したことがあれば復習（半分） */
   var uraFirst = B.ura && !(ch.ub && ch.ub[uid0]);   /* 裏ボスをはじめて倒した（このあと別の保存で SP・ゴールド・称号） */
@@ -1901,6 +1934,185 @@ async function win() {
   };
   box.appendChild(nx);
 }
+/* ------------------------------------------------------------ 天空の試験場（2026-12-04。trial.js・設計：03_素材/設計｜天空の試験場.md）
+ * 地図の4つ目のタブ → 塔 → 受験票 → 15階＋最上階の連戦（体力は持ちこし）→ 成績表。
+ * 記録は quest/<年度>/trial/<番号>（キャラとは別）。挑戦中は書かず、終わり（たおれた・やめた・合格）と画面を閉じたときに書く */
+async function trLoad() { if (TRD) return TRD; try { TRD = (await get(ref(db, 'quest/' + Y + '/trial/' + sid))).val() || {}; } catch (e) { TRD = {}; } return TRD; }
+function trBest(t) { return ((TRD && TRD.best && TRD.best[t]) || {}).f || 0; }
+function trLast(t) { var l = TRD && TRD.last && TRD.last[t]; return l ? l.f : null; }
+/* 自分の学年で、クラスが進んだ単元（先生が範囲を決めていないときの、習った範囲） */
+function trDone() { var o = {}; AREAS.forEach(function (a) { if (a.g === me.g && (a.st === 'clear' || a.st === 'now')) o[a.g + '|' + a.unit] = true; }); return o; }
+function trSetsOf(T) { return trSets(SETS, EXR, me.g, trDone(), T.f); }
+function trStamps() { return TR.filter(function (T) { return T.f && TRD && TRD.stamp && TRD.stamp[T.id]; }).length; }
+function drawTrial() {
+  $('wmSub').textContent = me.g + '年' + me.c + '組 ・ 天空の試験場';
+  $('wmYear').innerHTML = '習った範囲から出る最終試験。ランキングはなく、自分の記録だけが残る';
+  $('wmMap').style.backgroundImage = 'url(img/rikaria/trial/map.webp)';
+  if (!TRD) trLoad().then(function () { if (wmG === 4) drawWorld(); });
+  var h = '';
+  TR.forEach(function (T) {
+    var b = trBest(T.id), st = TRD && TRD.stamp && TRD.stamp[T.id];
+    h += '<button class="wm-node tr-node' + (T.id === 'sage' ? ' sage' : '') + (wmSel === 'tr-' + T.id ? ' sel' : '') + '" data-wm="tr-' + T.id + '" style="left:' + T.x + '%;top:' + T.y + '%"><i class="wpin"></i><b>' + T.ic + ' ' + T.n + '</b><small>' + (b ? (st ? '🎖 ' : '') + '最高 ' + (b >= TR_TOP ? '最上階' : b + '階') + ' ・ ' + trRank(b) + 'ランク' : 'まだ挑戦していない') + '</small></button>';
+  });
+  $('wmMap').innerHTML = h;
+  var side = $('wmSide'), T = /^tr-/.test(wmSel || '') ? trOf(wmSel.slice(3)) : null;
+  side.classList.toggle('hide', !T); if (!T) return;
+  var p = el('div', 'panel tr-p'), head = el('div', 'row'), x = el('button', 'btn ghost', '✕'); x.style.cssText = 'font-size:.8em;padding:.2em .7em';
+  x.onclick = function () { wmSel = null; drawWorld(); };
+  head.appendChild(el('h3', 'grow', T.ic + ' ' + T.n)); head.appendChild(x); p.appendChild(head);
+  var ss = trSetsOf(T), n = el('div', 'mut');
+  p.appendChild(el('div', 'mut', (T.f ? T.f + 'の問題' : '全分野の問題がばらばらに') + '。' + (EXR && EXR.s ? '先生が決めた範囲' : '習った範囲') + 'から出る（' + ss.length + 'セット）。'));
+  p.appendChild(el('div', 'mut', '15階＋最上階。体力は回復しない。5階・10階・最上階に試験官。上の階ほど問題がむずかしくなる。'));
+  var b = trBest(T.id), l = trLast(T.id);
+  p.appendChild(el('div', 'tr-rec', b ? '自己ベスト：' + (b >= TR_TOP ? '最上階' : b + '階') + '突破（' + trRank(b) + 'ランク）' + (l != null ? ' ・ 前回 ' + l + '階' : '') : 'まだ挑戦していない'));
+  var go = el('button', 'btn', '受験票を見る'); go.id = 'trGo'; go.type = 'button'; go.disabled = !ss.length;
+  if (!ss.length) p.appendChild(el('div', 'ex-lack', '⚠ この塔の範囲の問題がまだない'));
+  go.onclick = function () { trTicket(T); };
+  var gw = el('div', 'wm-go'); gw.appendChild(go); p.appendChild(gw);
+  side.textContent = ''; side.appendChild(p);
+}
+function trPop(build) { var m = $('trPop'); m.textContent = ''; var c = el('div', 'tr-card'); build(c); m.appendChild(c); m.classList.remove('hide'); document.body.appendChild(m); return m; }
+function trPopClose() { $('trPop').classList.add('hide'); }
+/* 受験票（演出） */
+function trTicket(T) {
+  trPop(function (c) {
+    c.classList.add('ticket');
+    c.appendChild(el('div', 'tk-h', '受 験 票'));
+    c.appendChild(el('div', 'tk-t', '天空の試験場 ・ ' + T.ic + ' ' + T.n));
+    var g = el('div', 'tk-g');
+    [['氏名', ch.n], ['学年', me.g + '年' + me.c + '組 ' + me.n + '番'], ['分野', T.f || '全分野（ごちゃまぜ）'], ['試験', '15階＋最上階 ・ 約60問'], ['自己ベスト', trBest(T.id) ? trBest(T.id) + '階突破' : 'なし']].forEach(function (r) { g.appendChild(el('b', '', r[0])); g.appendChild(el('span', '', r[1])); });
+    c.appendChild(g);
+    c.appendChild(el('div', 'mut', '体力は戦いのあいだで回復しない。持ち物は使えない。試験官を倒すと、強化を1つえらべる。📌（苦手）の問題に正解すると攻撃1.5倍。'));
+    var ft = el('div', 'fd-foot'), go = el('button', 'btn', '試験開始'), no = el('button', 'btn sub', 'やめる'); go.id = 'trStart'; go.type = no.type = 'button';
+    go.onclick = function () { go.disabled = true; trStart(T); };
+    no.onclick = trPopClose;
+    ft.appendChild(go); ft.appendChild(no); c.appendChild(ft);
+  });
+}
+async function trStart(T) {
+  await trLoad();
+  var a = AREAS.filter(function (z) { return unitOfArea(z).id === T.unit; })[0] || AREAS[0];
+  curArea = Object.assign({}, a, { id: 'tr-' + T.id, name: T.n, i: 1, half: false, st: 'open', sets: [], src: { k: 'tr', t: T.id }, ud: false, ex: null, tr: T });
+  FD.mobs = []; FD.dg = null; ADV.flush(); ADV.start('');
+  TRN = { t: T.id, fl: 1, f: 0, st: {}, un: {}, up: [], hint: 0, wing: 0, atk: 1, guard: 0, mpx: 0, best0: trBest(T.id), last0: trLast(T.id), sv: { st: {}, f: -1 }, cap: null, tier: -1 };
+  HP = statsOf(ch).mhp;
+  try { await set(ref(db, 'quest/' + Y + '/trial/' + sid + '/run'), { t: T.id, s: { '.sv': 'timestamp' } }); } catch (e) {}   /* 始めた時刻（ルールが「1階に3秒以上」を確かめる） */
+  var P = await poolOf(curArea);
+  trPopClose();
+  if (!P.q.length) { say('<h3>問題が読めない</h3>通信を確かめて、もう一度ためしてください。'); TRN = null; return; }
+  TRN.cap = HARDJ ? trCap(P.h || 0) : null;
+  trFloor(1);
+}
+function trFloor(fl) {
+  TRN.fl = fl; var P = POOLS[curArea.id + '|' + JSON.stringify(curArea.src)], tr = trTier(fl);
+  if (P && P.q.hard && TRN.tier !== tr) { P.q.hr = TR_HR[tr]; P.queue = []; }   /* 段階が上がったら、先に用意した問題を捨てて、難問の割合を変える */
+  TRN.tier = tr;
+  var b = trBoss(fl), fx = $('fdFlash'); if (fx) { fx.classList.remove('on'); void fx.offsetWidth; fx.classList.add('on'); }
+  startBattle(b ? null : { id: Math.floor(Math.random() * 6), x: -9, y: -9 }, !!b);
+}
+function trTally(q, ok) {
+  var s = SETS.filter(function (x) { return x.id === q._s; })[0]; if (!s) return;
+  var u = unitOf(s.grade, s.unit), id = u ? u.id : s.grade + '-' + s.unit;
+  if (!/^[a-z]{2,12}$/.test(id)) return;
+  TRN.un[id] = { g: s.grade, unit: s.unit };
+  trAdd(TRN.st, id, trTier(TRN.fl), ok);
+}
+function trWin() {
+  $('enemy').classList.add('down'); music('r-victory');
+  var fl = TRN.fl, b = trBoss(fl), box = $('cmd'); TRN.f = fl;
+  box.textContent = ''; box.classList.remove('has-img'); box.classList.remove('res-on');
+  if (fl === TR_TOP) {
+    box.appendChild(el('div', 'banner ok', '🏆 大試験官をたおした！ ' + curArea.name + '、合格！'));
+    var r = el('button', 'btn', '成績表を見る'); r.id = 'trRes'; r.onclick = function () { trEnd('clear'); }; box.appendChild(r); return;
+  }
+  box.appendChild(el('div', 'banner ok', (b ? '📜 試験官をたおした！ ' : '') + fl + '階 突破！' + (b ? '　ここから問題は「' + TR_TIER[trTier(fl + 1)] + '」' : '')));
+  if (b) trUpgrade(box); else trNextBtns(box);
+}
+function trNextBtns(box) {
+  var w = el('div', 'tr-nx'), go = el('button', 'btn', (TRN.fl + 1 === TR_TOP ? '最上階へ' : (TRN.fl + 1) + '階へ')), q = el('button', 'btn sub', 'ここでやめる'); go.id = 'trNext'; q.id = 'trQuit'; go.type = q.type = 'button';
+  go.onclick = function () { trFloor(TRN.fl + 1); }; q.onclick = function () { trEnd('quit'); };
+  w.appendChild(go); w.appendChild(q); box.appendChild(w);
+}
+function trUpgrade(box) {
+  box.appendChild(el('div', 'mut', '強化を1つえらぶ（この挑戦の中だけ）'));
+  var w = el('div', 'tr-ups');
+  trOffer().forEach(function (u) {
+    var b = el('button', 'tr-up'); b.type = 'button'; b.dataset.up = u.id;
+    b.appendChild(el('span', '', u.ic)); b.appendChild(el('b', '', u.n)); b.appendChild(el('small', '', u.d));
+    b.onclick = function () { trApply(u); drawMe(); box.textContent = ''; box.appendChild(el('div', 'banner ok', u.ic + ' ' + u.n + '！ ' + u.d)); trNextBtns(box); };
+    w.appendChild(b);
+  });
+  box.appendChild(w);
+}
+function trApply(u) {
+  var s = statsOf(ch); TRN.up.push(u.id);
+  if (u.id === 'heal') HP = Math.min(s.mhp, HP + Math.ceil(s.mhp * .5));
+  if (u.id === 'guard') TRN.guard = Math.min(.5, TRN.guard + .25);
+  if (u.id === 'atk') TRN.atk *= 1.3;
+  if (u.id === 'mp') { MP = s.mmp; TRN.mpx += .5; }
+  if (u.id === 'hint') TRN.hint += 3;
+  if (u.id === 'save') TRN.wing += 1;
+}
+/* 記録を書く（終わりと、画面を閉じたとき）。前に書いた分との差だけ ua に足す */
+function trSave() {
+  if (!TRN || !TRD) return Promise.resolve(false);
+  var t = TRN.t, f = TRN.f || 0, sv = TRN.sv, delta = {}, d = {}, TS = { '.sv': 'timestamp' };
+  Object.keys(TRN.st).forEach(function (u) { var o = sv.st[u] || { a: 0, c: 0 }, a = TRN.st[u].a - o.a, c = TRN.st[u].c - o.c; if (a > 0) delta[u] = { a: a, c: c }; });
+  if (f === sv.f && !Object.keys(delta).length) return Promise.resolve(true);
+  d['last/' + t] = { f: f, u: TS };
+  if (f > trBest(t)) d['best/' + t] = { f: f, u: TS };
+  if (f >= TR_TOP && !(TRD.stamp && TRD.stamp[t])) d['stamp/' + t] = true;
+  var ua = trUa(TRD.ua, delta); Object.keys(ua).forEach(function (u) { d['ua/' + u] = ua[u]; });
+  var snap = clone(TRN.st);
+  return update(ref(db, 'quest/' + Y + '/trial/' + sid), d).then(function () {
+    TRD.last = Object.assign({}, TRD.last); TRD.last[t] = { f: f };
+    if (d['best/' + t]) { TRD.best = Object.assign({}, TRD.best); TRD.best[t] = { f: f }; }
+    if (d['stamp/' + t]) { TRD.stamp = Object.assign({}, TRD.stamp); TRD.stamp[t] = true; }
+    TRD.ua = Object.assign({}, TRD.ua, ua); TRN.sv = { st: snap, f: f }; return true;
+  }).catch(function () { return false; });
+}
+async function trEnd(why) {
+  if (!TRN || TRN.end) return; TRN.end = why;
+  var ok = await trSave(); trResult(why, ok);
+}
+function pct(c, a) { return a ? Math.round(c / a * 100) + '%' : '−'; }
+/* 成績表 */
+function trResult(why, saved) {
+  var T = trOf(TRN.t), f = TRN.f || 0, cap = TRN.cap, rk = trRank(f, cap), nx = trNext(f, cap), goal = trGoal(me.g);
+  trPop(function (c) {
+    c.classList.add('report'); c.id = 'trReport';
+    c.appendChild(el('div', 'tk-h', '成 績 表'));
+    c.appendChild(el('div', 'tk-t', T.ic + ' ' + T.n + ' ・ ' + (why === 'clear' ? '🏆 合格！' : why === 'down' ? 'たおれた' : 'ここでやめた')));
+    var top = el('div', 'rp-top'), rb = el('div', 'rp-rank'); rb.appendChild(el('small', '', '到達ランク')); rb.appendChild(el('b', 'rk-' + rk, rk)); top.appendChild(rb);
+    var info = el('div', 'rp-info');
+    info.appendChild(el('div', 'rp-f', f >= TR_TOP ? '最上階まで突破' : f ? f + '階まで突破' : 'まだ1階を突破していない'));
+    if (nx) info.appendChild(el('div', 'rp-next', 'あと' + nx.n + '階で ' + nx.r + 'ランク'));
+    var b0 = TRN.best0, l0 = TRN.last0;
+    info.appendChild(el('div', 'rp-cmp', !f && !b0 ? 'はじめての挑戦。次は1階突破をめざそう' : f > b0 ? (b0 ? '🎉 自己ベスト更新！（前のベスト ' + b0 + '階）' : '🎉 はじめての記録') : '自己ベスト ' + b0 + '階' + (b0 > f ? '（あと' + (b0 - f + 1) + '階で更新）' : '')));
+    if (l0 != null) info.appendChild(el('div', 'mut', '前回 ' + l0 + '階 → 今回 ' + f + '階（' + (f - l0 >= 0 ? '+' : '') + (f - l0) + '）'));
+    info.appendChild(el('div', 'mut', f >= goal ? '🎫 ' + me.g + '年の目標（' + goal + '階突破）を達成！' : me.g + '年の目標：' + goal + '階突破'));
+    if (why === 'clear') info.appendChild(el('div', 'rp-stamp', '🎖 合格スタンプ' + (T.f && trStamps() >= 4 ? '　🏅 4つそろった：称号「理科マスター」' : T.f ? '（' + trStamps() + ' / 4）' : '')));
+    top.appendChild(info); c.appendChild(top);
+    if (cap) c.appendChild(el('div', 'mut', 'この範囲は難問が少ないので、ランクは' + cap + 'までにしている。'));
+    c.appendChild(el('div', 'mut rp-note', '到達ランクは、入試の合否予測ではありません。自分の伸びを見るための目安です。'));
+    var ts = trTierSum(TRN.st), tw = el('div', 'rp-tier');
+    TR_TIER.forEach(function (n, i) { if (ts[i][0]) tw.appendChild(el('span', '', n + ' ' + ts[i][1] + '/' + ts[i][0] + '問（' + pct(ts[i][1], ts[i][0]) + '）')); });
+    c.appendChild(tw);
+    var rows = trRows(TRN.st);
+    if (rows.length) {
+      var tb = el('table', 'rp-tb'), hr = el('tr'); ['単元', '正答率', '問題数'].forEach(function (x) { hr.appendChild(el('th', '', x)); }); tb.appendChild(hr);
+      rows.forEach(function (r) { var u = TRN.un[r.u] || {}, tr = el('tr'); tr.appendChild(el('td', '', (u.g ? u.g + '年 ' : '') + (u.unit || r.u))); tr.appendChild(el('td', r.r < .6 && !r.few ? 'low' : '', pct(r.c, r.a))); tr.appendChild(el('td', '', r.a + '問' + (r.few ? '（参考）' : ''))); tb.appendChild(tr); });
+      var tw2 = el('div', 'rp-tbw'); tw2.appendChild(tb); c.appendChild(tw2);
+    }
+    var rv = trReview(TRN.st);
+    rv.forEach(function (r) { var u = TRN.un[r.u] || {}; c.appendChild(el('div', 'rp-rv', '📖 ' + u.g + '年エリアの「' + u.unit + '」で復習しよう（正答率 ' + pct(r.c, r.a) + '）')); });
+    if (!saved) c.appendChild(el('div', 'ex-lack', '⚠ 記録を保存できませんでした（通信を確かめてください）'));
+    var ft = el('div', 'fd-foot'), bk = el('button', 'btn', '地図へもどる'); bk.id = 'trBack'; bk.type = 'button';
+    bk.onclick = function () { trPopClose(); TRN = null; curArea = null; enterTown(); setTimeout(function () { wmG = 4; wmSel = 'tr-' + T.id; openWorld(); }, 50); };
+    ft.appendChild(bk); c.appendChild(ft);
+  });
+}
+if (/emu=1/.test(location.search)) { window.__tr = function () { return TRN ? JSON.parse(JSON.stringify({ t: TRN.t, fl: TRN.fl, f: TRN.f, st: TRN.st, up: TRN.up, hint: TRN.hint, hp: HP, hr: (POOLS[curArea.id + '|' + JSON.stringify(curArea.src)] || { q: {} }).q.hr, end: TRN.end || '' })) : null; }; window.__trd = function () { return TRD; }; }
 /* ------------------------------------------------------------ 隠し技（2026-11-24）
  * 昇格して Lv150 になったら（昇格する前に Lv150 をこえていたら、昇格したとき）、1回だけ全画面で知らせる。
  * 見たしるしは、この端末に残す（qraft.rikaria.hid.<出席番号>）。キャラには書かない（ルールを増やさないため） */
@@ -1922,7 +2134,7 @@ function hidCheck() {
   p.appendChild(card); document.body.appendChild(p); setTimeout(function () { ok.focus(); }, 50);
   return true;
 }
-function faint() { alert(ch.n + 'は たおれてしまった…。町で休んで、もう一度挑戦しよう。'); enterTown(); }
+function faint() { if (isTr()) { trEnd('down'); return; } alert(ch.n + 'は たおれてしまった…。町で休んで、もう一度挑戦しよう。'); enterTown(); }
 </script>
 </body>
 </html>
