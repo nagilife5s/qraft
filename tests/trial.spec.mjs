@@ -131,13 +131,9 @@ test('試験場：たおれたら成績表。スマホでも塔と成績表が�
   expect(errs).toEqual([]);
 });
 
-test('試験場のタブは ?emu=1 か ?trial=1 のときだけ（公開しても生徒には見えない）', async ({ page }) => {
-  // 本番の URL（?emu なし）は Firebase につながるので、ここでは決まりの式だけを確かめる
-  const on = (q) => /emu=1/.test(q) || /[?&]trial=1/.test(q);
-  expect(on('')).toBe(false); expect(on('?tower=1')).toBe(false); expect(on('?trial=1')).toBe(true); expect(on('?emu=1')).toBe(true);
+test('試験場のタブは、いつも出す（隠すのをやめた。2026-12-04）', async ({ page }) => {
   const src = await (await page.request.get('quest.html')).text();
-  expect(src).toContain("var TR_ON = /emu=1/.test(location.search) || /[?&]trial=1/.test(location.search);");
-  expect(src).toContain('data-v="4" id="wmTr" class="hide"');
+  expect(src).toContain('var TR_ON = true;');
 });
 
 test('試験場：先生の記録画面（リカリア）に、本人の成績表とクラスの単元正答率が出る', async ({ browser }) => {

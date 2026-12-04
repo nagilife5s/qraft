@@ -25,9 +25,9 @@ async function join(ctx, pin, n, job, name) {
   return p;
 }
 
-test('試験場チーム戦：隠しフラグがないと出ない', async ({ page }) => {
+test('試験場チーム戦：フラグなしでも「戦い」に出る', async ({ page }) => {
   await page.goto('rikaria-host.html');
-  await expect(page.locator('#modeTr')).toBeHidden();
+  await expect(page.locator('#modeTr')).toBeVisible();
 });
 
 test('試験場チーム戦：上限で止まり、クラスの最高階と成績表が出る', async ({ browser }) => {
