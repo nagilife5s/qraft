@@ -56,7 +56,17 @@ export function newGroup(opt) {
   if (!opt.hitX) G.hitX = diffHitX(opt.diff, G.order.map(function (id) { return G.mem[id]; }));
   spawnMobs(G);
   if (opt.snap) restore(G, opt.snap);
+  if (opt.tr) { G.tr = opt.tr; G.mobs = []; G.fl = 1; trBattle(G); }   /* 天空の試験場（クラスで1つの塔。2026-12-04）：探索なしで、1階ずつ戦う */
   return G;
+}
+/* 天空の試験場：その階の敵1体。5階ごとに試験官（tr.boss の名前と絵）。上の階ほどHPが多い */
+export function trBattle(G) {
+  var fl = G.fl, b = fl % 5 === 0, U = G.unit, K = (1 + .07 * (fl - 1)) * (b ? 2.4 : 1);
+  G.kind = b ? 'guard' : 'zako'; G.ph = 'battle'; G.guardCnt = 0; G.summoned = false; G.bt = 0;
+  if (b) G.foes = [foe(G, 'guard', G.tr.boss.n, G.tr.boss.t || 'earth', G.tr.boss.img, N.hp.guard * K, { gd: 1 })];
+  else { var zi = rollZako(U), z = zakoOf(U, zi); G.foes = [foe(G, 'zako', z.n, z.t, z.img, N.hp.zako * 2.2 * K, {})]; }
+  present(G).forEach(function (m) { m.tg = 0; });
+  emit(G, { t: 'start', kind: G.kind, s: fl + '階' + (b ? '　試験官 ' + G.foes[0].n + ' があらわれた！' : '　' + G.foes[0].n + ' があらわれた！') });
 }
 /* なかまと冒険：敵のHPの倍率＝参加者の平均レベルの攻撃倍率 lvMult（技のダメージの伸びと合わせて、どのレベルの集まりでも同じくらいの手ごたえ） */
 export function partyHpX(avgLv) { return lvMult(avgLv || 1); }
@@ -487,12 +497,14 @@ function wipe(G) {
   if (G.kind === 'oblion') { G.ph = 'rest'; G.restT = N.ob.rest; G.foes.forEach(function (f) { f.aim = null; f.chg = 0; }); emit(G, { t: 'wipe', s: '全滅…　' + N.ob.rest + '秒 休んで、HP半分で立ち上がる', big: 1 }); return; }
   G.ph = 'result'; G.resT = 3; G.wiped = true;
   present(G).forEach(function (m) { m.rw.exp = Math.round(m.rw.exp * REWARD.wipeExp); });
+  if (G.tr) { emit(G, { t: 'wipe', s: '全滅…　この階をやり直し', big: 1 }); return; }
   emit(G, { t: 'wipe', s: G.kind === 'boss' ? '全滅…　ボスの間の入口からやり直し（けいけんちが少し減る）' : '全滅…　この階の入口からやり直し（けいけんちが少し減る）', big: 1 });
 }
 function afterResult(G) {
   var lastKind = G.kind;
   G.foes = []; G.kind = null;
   present(G).forEach(function (m) { if (G.wiped) { m.hp = m.mx; m.dn = 0; } else if (!m.dn) m.hp = Math.min(m.mx, m.hp + Math.round(m.mx * .2)); m.streak = m.keep ? m.streak : m.streak; });
+  if (G.tr) { if (G.wiped) G.wiped = false; else { G.fl++; G.top = Math.max(G.top || 0, G.fl - 1); } return trBattle(G); }   /* 試験場：勝てば上の階、全滅ならこの階をやり直し（時間だけ使う） */
   /* ボスで全滅：ボスの間の入口からやり直す（HP全回復・ボスも最初から）。前は「5階」の探索にもどり、群れ2回と番人からやり直しになっていた（2026-11-13 テストプレイ） */
   if (G.wiped && lastKind === 'boss') { G.wiped = false; return startBattle(G, 'boss'); }
   if (G.wiped) { G.wiped = false; G.pos = G.map.start.slice(); G.trail = []; spawnMobs(G); return toExplore(G, ''); }

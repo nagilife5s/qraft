@@ -35,6 +35,13 @@
   #s-lobby .chip-x { min-width:1.7em; min-height:1.7em; padding:0; }
   #s-end .tc-grid { max-height:52%; }
 </style>
+<style>
+  /* 天空の試験場（2026-12-04）：問題は習った範囲から自動でえらぶので、地図とセットえらびをかくす */
+  body.tr-mode #amWrap, body.tr-mode #srcRow, body.tr-mode .qp-white, body.tr-mode #selBar { display:none !important; }
+  .tr-end { background:rgba(14,8,40,.85); color:#fff; border-radius:.8em; padding:.8em 1.1em; }
+  .tr-end table { border-collapse:collapse; width:100%; font-size:.9em; } .tr-end td, .tr-end th { border-bottom:1px solid rgba(255,255,255,.2); padding:.15em .4em; text-align:left; }
+  .tr-end .low { color:#ff9b8a; font-weight:700; } .tr-end .wq { display:flex; gap:.5em; align-items:center; justify-content:space-between; padding:.2em 0; border-bottom:1px solid rgba(255,255,255,.15); }
+</style>
 </head>
 <body>
 <div id="app">
@@ -54,7 +61,10 @@
         <button type="button" class="iconbtn" id="btnTown" aria-label="町の名前を変える" title="町の名前を変える" aria-expanded="false">✏️</button>
         <span id="townEdit" class="hide"><input type="text" id="townName" maxlength="12" autocomplete="off" aria-label="町の名前（12文字まで）" placeholder="ルーメンの村">
           <button type="button" class="btn sub" id="townSave">決定</button> <button type="button" class="linkbtn" id="townCancel" style="color:#fff">やめる</button></span></div>
-      <div class="form-row"><b>戦い</b><div class="seg" id="segMode"><button type="button" data-v="dg" class="on">ダンジョン</button><button type="button" data-v="ob">オブリオン戦（学期末）</button></div></div>
+      <div class="form-row"><b>戦い</b><div class="seg" id="segMode"><button type="button" data-v="dg" class="on">ダンジョン</button><button type="button" data-v="ob">オブリオン戦（学期末）</button><button type="button" data-v="tr" id="modeTr" class="hide">天空の試験場</button></div></div>
+      <div class="form-row hide" id="trRow"><b>塔</b><div class="seg" id="segTr"><button type="button" data-v="life">🌿 生命</button><button type="button" data-v="matter">⚗️ 物質</button><button type="button" data-v="light">⚡ 雷光</button><button type="button" data-v="earth">⛰️ 大地</button><button type="button" data-v="sage" class="on">🔮 賢者（ごちゃまぜ）</button></div>
+        <b style="margin-left:.8em">1人あたり</b><div class="seg" id="segCap"><button type="button" data-v="15">15問</button><button type="button" data-v="25" class="on">25問</button><button type="button" data-v="40">40問</button><button type="button" data-v="0">上限なし</button></div>
+        <span class="q-sub" id="trInfo"></span></div>
       <div class="form-row hide" id="obRow"><b>オブリオン</b><select id="selOb" aria-label="戦う形態"></select>
         <div class="seg" id="segSem"><button type="button" data-v="3" class="on">3学期制</button><button type="button" data-v="2">2学期制</button></div>
         <span class="q-sub" id="obInfo"></span></div>
@@ -75,7 +85,7 @@
       <div class="am-map" id="amMap"></div>
       <div class="q-sub" id="amNote"></div>
     </div>
-    <div class="row" style="flex-wrap:wrap"><b>出す問題</b><div class="seg" id="segSrc"><button type="button" data-v="unit" class="on">この単元だけ</button><button type="button" data-v="all">全学年から</button></div><span class="q-sub">学年をまぜるときは「全学年から」。えらんだセットは、切りかえても残ります。</span></div>
+    <div class="row" id="srcRow" style="flex-wrap:wrap"><b>出す問題</b><div class="seg" id="segSrc"><button type="button" data-v="unit" class="on">この単元だけ</button><button type="button" data-v="all">全学年から</button></div><span class="q-sub">学年をまぜるときは「全学年から」。えらんだセットは、切りかえても残ります。</span></div>
     <div class="qp-white"><div id="picker"></div></div>
     <div class="selbar hide" id="selBar"><span id="selInfo"></span><span id="selChips"></span><button type="button" class="linkbtn" id="selClear">選びなおす</button></div>
   </div>
@@ -134,10 +144,14 @@ import { makeRoomDriver } from './rikaria-room.js?v=20261204180000';
 import * as E from './rikaria-engine.js?v=20261204180000';
 import { el, esc, drawField, moveField, cameraOf, ovban, MAP, spiritHtml } from './rikaria-view.js?v=20261204180000';
 import { makePool, lackOf, loadHard } from './hardq.js?v=20261204180000';
+import { TR, TR_ID, TR_HR, trOf, trTier, trSets } from './trial.js?v=20261204180000';
 import { bgm, sfx, preload, wireSoundButtons } from './sound.js?v=20261204180000';
 
 wireSoundButtons(); preload(['r-title']); MUS = 'r-title'; bgm('r-title');   /* リカリアの曲（2026-11-16）。部屋作りと待機は r-title、冒険中は r-battle */
 var TS = { '.sv': 'timestamp' };
+/* 天空の試験場（2026-12-04）：本人に見せるまでは隠す。?emu=1 か ?trial=1 のときだけ「戦い」に出す */
+var TR_ON = /emu=1/.test(location.search) || /[?&]trial=1/.test(location.search), TRC = { u: {}, q: {} };
+if (TR_ON) document.getElementById('modeTr').classList.remove('hide');
 var uid = null, pin = null, YEAR = fiscalYear(), SETS = [], picked = {}, picker = null, POOL = [];
 var S = null, U = null, CLS = null, players = {}, GR = {}, P = {}, ended = false, loopId = null, endsAt = 0;
 var O = null, OBW = {}, obDown = false;   /* オブリオン戦：クラスで1体の体・その形態に参加した人 */
@@ -173,6 +187,7 @@ function num(sid) { return Number(String(sid || '').split('-')[2]) || 0; }
     $('segSrc').addEventListener('click', function () { setTimeout(function () { mountPicker(); drawMap(); }, 0); });
     ['segDf', 'segQd'].forEach(function (k) { $(k).addEventListener('click', function () { setTimeout(function () { dfUi(); updateSel(); }, 0); }); });
     $('segMode').addEventListener('click', function () { setTimeout(modeUi, 0); });
+    $('segTr').addEventListener('click', function () { setTimeout(trInfo, 0); });
     $('segSem').addEventListener('click', function () { setTimeout(function () { fillOb(null); }, 0); });
   } catch (e) { setupErr(e.message); $('btnCreate').disabled = true; }
 })();
@@ -271,15 +286,29 @@ function fillOb(k) {
   $('obInfo').textContent = !k && ob.k === 0 ? 'このクラスは9形態すべてを倒しました' : ob.k === k && ob.hp > 0 ? '前回の続き：残りHP ' + Math.ceil(100 * ob.hp / ob.mx) + '%' : 'はじめての戦い';
 }
 function modeUi() {
-  var ob = segVal('segMode') === 'ob';
-  $('obRow').classList.toggle('hide', !ob);
+  var ob = segVal('segMode') === 'ob', tr = segVal('segMode') === 'tr';
+  $('obRow').classList.toggle('hide', !ob); $('trRow').classList.toggle('hide', !tr); document.body.classList.toggle('tr-mode', tr);
+  document.querySelectorAll('#segTime button').forEach(function (b) { b.classList.toggle('hide', tr && b.dataset.v !== '600' && b.dataset.v !== '900'); });   /* 試験場は10分か15分 */
+  if (tr && ['600', '900'].indexOf(segVal('segTime')) < 0) segSet('segTime', '600');
+  if (tr) { $('setupNote').textContent = 'クラス全員で1つの塔をのぼります。全員の正解でダメージを与え、5階ごとに試験官。問題は、このクラスの習った範囲（記録画面の「試験場の範囲」）から自動でえらびます。'; trInfo(); return; }
   $('setupNote').textContent = ob ? 'クラス全員で1体のオブリオンと戦います（出題は選んだセットから）。倒せなかったら、HPは次の授業に持ち越します。' : '地図でえらんだ単元が、冒険するダンジョンになります。どこで終わっても、班ごとに続きから始まります。';
 }
 
+/* 試験場：習った範囲（ranges/<学年>/juken。なければ前の学年の全部＋クラスが進んだ単元）の、えらんだ塔の分野のセット */
+async function trPick() {
+  var g = Number($('selG').value), T = trOf(segVal('segTr')), r = null, done = {};
+  try { r = (await get(ref(db, qpath('ranges/' + g + '/' + TR_ID)))).val(); } catch (e) {}
+  var ar = (CLSV && CLSV.areas) || {}; Object.keys(ar).forEach(function (id) { var u = unitById(id); if (u && ar[id] && ar[id].done) done[u.g + '|' + u.unit] = true; });
+  var ss = trSets(SETS, r, g, done, T.f);
+  Object.keys(picked).forEach(function (k) { delete picked[k]; }); ss.forEach(function (x) { picked[x.file] = true; });
+  selUnit = T.unit; return { T: T, n: ss.length, set: !!r };
+}
+async function trInfo() { var x = await trPick(); $('trInfo').textContent = x.T.n + '：' + (x.set ? '先生が決めた範囲' : '習った範囲（初期）') + 'から ' + x.n + 'セット'; }
 function diffLabel() { return '敵 ' + diffOf(S.df).n + (S.qd ? ' ・ 問題 ' + QDIFF[S.qd].n : ''); }
 $('btnCreate').onclick = async function () {
   $('setupErr').classList.add('hide'); $('btnCreate').disabled = true;
   try {
+    if (segVal('segMode') === 'tr') { var tp = await trPick(); if (!tp.n) throw new Error('この塔の範囲に問題がありません（記録画面の「試験場の範囲」を確かめてください）'); }
     var files = Object.keys(picked).filter(function (f) { return SETS.some(function (s) { return s.file === f; }); });
     if (!files.length) throw new Error('問題セットを1つ以上えらんでください');
     var pwv = $('pw').value; POOL = [];
@@ -290,13 +319,15 @@ $('btnCreate').onclick = async function () {
     }
     if (!POOL.length) throw new Error('選択式の問題がありません');
     try { if (pwv) sessionStorage.setItem('qraft.pw', pwv); localStorage.setItem('qraft.rikaria.last', JSON.stringify({ g: $('selG').value, c: $('selC').value, sets: files, t: segVal('segTime'), m: segVal('segMode'), u: selUnit, df: segVal('segDf'), qd: segVal('segQd'), src: segVal('segSrc') })); } catch (e) {}
-    var qd = segVal('segQd'), lack = '';
+    var qd = segVal('segMode') === 'tr' ? '' : segVal('segQd'), lack = '';
+    if (segVal('segMode') === 'tr') { var H2 = await loadHard(); if (H2) { POOL = makePool(POOL, .3, H2).pool; POOL.hr = 0; } }   /* 試験場：1〜5階 基本・6〜10階 実践・11階から 難問（階ごとに hr を変える） */
     if (qd) { var H = await loadHard(); if (H) { var mp = makePool(POOL, QDIFF[qd].r, H); POOL = mp.pool; lack = mp.lack; } else { qd = ''; lack = '難問の表を読めないので、選んだまま出します'; } }
     U = curUnit();
     CLS = (await get(ref(db, qpath('classes/' + clsKey())))).val() || {};
     for (var k = 0; k < 20; k++) { pin = String(Math.floor(100000 + Math.random() * 900000)); if (!(await get(ref(db, 'rooms/' + pin + '/hostUid'))).exists()) break; }
     await set(ref(db, 'rooms/' + pin + '/hostUid'), uid);
     S = { mode: 'rikaria', phase: 'lobby', bg: 'lab', y: YEAR, g: Number($('selG').value), c: Number($('selC').value), unit: U.id, tl: Number(segVal('segTime')), kind: segVal('segMode'), df: segVal('segDf'), qd: qd };
+    if (S.kind === 'tr') { S.tr = segVal('segTr'); S.cap = Number(segVal('segCap')); TRC = { u: {}, q: {} }; }
     if (S.kind === 'ob') { S.ob = Number($('selOb').value); S.sem = Number(segVal('segSem')); if (!S.ob) throw new Error('戦う形態をえらんでください'); }
     await set(ref(db, 'rooms/' + pin + '/state'), S);
     /* 待合室のまま先生が閉じたら部屋を終わりにする（残ると生徒の端末が古い部屋に入り直した。2026-12-01） */
@@ -345,7 +376,7 @@ $('btnQuit').onclick = async function () { ended = true; await remove(ref(db, 'r
 
 /* ------------------------------------------------------------ 出発：班ごとにエンジンを作る */
 var OWN = {}, CH = {};
-var D = makeRoomDriver({ pin: function () { return pin; }, players: function () { return players; }, GR: GR, P: P, CH: CH, pool: function () { return POOL; }, ended: function () { return ended; }, phase: function () { return S ? S.phase : ''; }, qst: function (u) { return QSTAT[u]; } });
+var D = makeRoomDriver({ cap: function () { return S && S.kind === 'tr' ? S.cap || 0 : 0; }, tally: function (u, q, ok, qq) { if (S && S.kind === 'tr') trCount(q, ok, qq); }, pin: function () { return pin; }, players: function () { return players; }, GR: GR, P: P, CH: CH, pool: function () { return POOL; }, ended: function () { return ended; }, phase: function () { return S ? S.phase : ''; }, qst: function (u) { return QSTAT[u]; } });
 var QSTAT = {};   /* 生徒ごとの問題の色（まちがえた・まだの問題を多めに出す。2026-11-19） */
 async function owns(u, sid) { var k = sid + '/' + u; if (OWN[k] == null) { try { OWN[k] = (await get(ref(db, qpath('owners/' + k)))).exists(); } catch (e) { OWN[k] = false; } } return OWN[k]; }
 async function loadChar(u) {
@@ -379,7 +410,11 @@ $('btnStart').onclick = async function () {
     O = E.newOblion(S.ob, same ? ob.mx : E.obHp(S.ob, ids.length, avg, S.df), same ? ob.hp : 0); O.df = same ? ob.df || 'normal' : S.df;   /* HPは始めたときの強さのまま持ちこす（攻撃は今日の強さ） */
     OBW = same ? Object.assign({}, ob.who || {}) : {};
   }
-  for (var n of Object.keys(g)) {
+  if (S.kind === 'tr') {   /* 試験場：クラス全員で1つの塔（班は分けない。どの班の番号でも同じ塔を見る） */
+    var T0 = trOf(S.tr), R1 = { G: E.newGroup({ unit: U, diff: S.df, gg: S.g, mem: ids.map(memOf), hpX: teamHpX(ids), tr: { boss: { n: '試験官・' + T0.n.replace(/の大?塔$/, ''), img: 'img/rikaria/trial/boss-' + T0.id + '.webp', t: 'earth' } } }), lead: ids[0], prog: {}, bossLaps: [], who: {} };
+    Object.keys(g).forEach(function (n) { if (Number(n)) { GR[n] = R1; gp[n] = { lead: ids[0] }; } });
+  }
+  if (S.kind !== 'tr') for (var n of Object.keys(g)) {
     if (!Number(n)) continue;
     if (O) { GR[n] = { G: E.newGroup({ unit: U, diff: S.df, gg: S.g, mem: g[n].map(memOf) }), lead: g[n][0], prog: {}, bossLaps: [], who: {} }; E.startOblion(GR[n].G, O); gp[n] = { lead: g[n][0] }; continue; }
     var prog = (await get(ref(db, progPath(n)))).val() || {};
@@ -398,7 +433,7 @@ $('btnStart').onclick = async function () {
   S.phase = 'run'; S.gp = gp; S.ends = endsAt;
   await update(ref(db, 'rooms/' + pin + '/state'), { phase: 'run', gp: gp, ends: endsAt });
   D.listen();
-  $('runSub').textContent = S.g + '年' + S.c + '組 ・ ' + diffLabel(); $('runTitle').textContent = O ? '忘却の城' : U.area;
+  $('runSub').textContent = S.g + '年' + S.c + '組 ・ ' + diffLabel(); $('runTitle').textContent = O ? '忘却の城' : S.kind === 'tr' ? '天空の試験場 ・ ' + trOf(S.tr).n + '（1人' + (S.cap ? S.cap + '問まで' : '上限なし') + '）' : U.area;
   buildGrid(); showScreen('s-run'); sfx('go'); runMusic();
   ids.forEach(function (u) { if (GR[players[u].gp]) D.sendQ(u); });
   loopId = setInterval(loop, 500);
@@ -432,6 +467,7 @@ async function lateJoin() {
     if (P[u] || !players[u].gp) continue;
     P[u] = { n: 0 }; await loadChar(u);
     var n = players[u].gp;
+    if (S.kind === 'tr') { var R0 = GR[Object.keys(GR)[0]]; if (!R0) continue; if (!GR[n]) { GR[n] = R0; S.gp[n] = { lead: R0.lead }; await update(ref(db, 'rooms/' + pin + '/state/gp'), S.gp); } E.addMember(R0.G, memOf(u)); P[u] = null; D.sendQ(u); continue; }
     if (!GR[n] && O) { GR[n] = { G: E.newGroup({ unit: U, diff: S.df, gg: S.g, mem: [memOf(u)] }), lead: u, prog: {}, bossLaps: [], who: {} }; E.startOblion(GR[n].G, O); S.gp[n] = { lead: u }; await update(ref(db, 'rooms/' + pin + '/state/gp'), S.gp); buildGrid(); }
     else if (!GR[n]) {
       var prog = (await get(ref(db, progPath(n)))).val() || {};
@@ -464,13 +500,16 @@ function loop() {
   $('clock').textContent = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
   if (O) E.obTick(O, .5);
   D.itemCheck();
-  var obEv = [];
+  var obEv = [], seen = [];
   Object.keys(GR).forEach(function (n) {
     var R = GR[n], G = R.G, q0 = R.q0 != null ? R.q0 : 0;
+    if (seen.indexOf(R) >= 0) { if (R.lv) set(ref(db, 'rooms/' + pin + '/gv/' + n), R.lv).catch(function () {}); return; }   /* 試験場：クラスで1つ。ほかの班の番号には同じ画面を書く */
+    seen.push(R);
+    if (S.kind === 'tr' && POOL.hard) POOL.hr = TR_HR[trTier(G.fl)];
     E.step(G, .5);
     G.ev.forEach(function (e) { if (e.q > q0 && e.t === 'clear') { if (O) { if (!obDown) { obDown = true; sfx('fanfare'); } } else { R.bossLaps.push(G.lap); sfx('fanfare'); } } if (O && e.q > q0 && e.ob && !obEv.some(function (x) { return x.s === e.s; })) obEv.push(e); });
     R.q0 = G.seq;
-    var v = E.view(G); set(ref(db, 'rooms/' + pin + '/gv/' + n), v).catch(function () {});
+    var v = E.view(G); R.lv = v; set(ref(db, 'rooms/' + pin + '/gv/' + n), v).catch(function () {});
     if (O) drawObTile(n, v, q0); else drawTile(n, v, q0);
   });
   if (O) drawObStage(obEv);
@@ -481,14 +520,16 @@ function loop() {
 /* ------------------------------------------------------------ 投影：全班 */
 function buildGrid() {
   if (O) return buildObGrid();
-  var ns = Object.keys(GR).sort(function (a, b) { return a - b; }), cols = ns.length <= 2 ? ns.length : ns.length <= 4 ? 2 : ns.length <= 6 ? 3 : 4;
+  var ns = Object.keys(GR).sort(function (a, b) { return a - b; });
+  if (S.kind === 'tr') ns = ns.slice(0, 1);   /* 試験場：投影は1つ */
+  var cols = ns.length <= 2 ? ns.length : ns.length <= 4 ? 2 : ns.length <= 6 ? 3 : 4;
   var g = $('pjGrid'); g.style.gridTemplateColumns = 'repeat(' + Math.max(1, cols) + ',1fr)'; g.style.gridTemplateRows = 'repeat(' + Math.ceil(ns.length / Math.max(1, cols)) + ',1fr)';
   g.innerHTML = ns.map(function (n) { return '<div class="tm" id="tm' + n + '"></div>'; }).join('');
 }
 function drawTile(n, v, q0) {
   var c = $('tm' + n); if (!c) return;
   var R = GR[n], lead = v.mem[R.lead];
-  var th = '<div class="th"><span>' + n + '班　' + (v.kind === 'boss' ? 'ボスの間' : v.fl + '階') + (v.lap ? '（' + (v.lap + 1) + '周目）' : '') + '</span><span class="k">' + '🔑'.repeat(v.keys) + '<span style="opacity:.35">' + '🔑'.repeat(Math.max(0, 4 - v.keys)) + '</span></span></div>';
+  var th = '<div class="th"><span>' + (S.kind === 'tr' ? '🏛 クラス全員　' + v.fl + '階（' + ['基本', '実践', '難問'][trTier(v.fl)] + '）' : n + '班　' + (v.kind === 'boss' ? 'ボスの間' : v.fl + '階') + (v.lap ? '（' + (v.lap + 1) + '周目）' : '')) + '</span><span class="k">' + '🔑'.repeat(v.keys) + '<span style="opacity:.35">' + '🔑'.repeat(Math.max(0, 4 - v.keys)) + '</span></span></div>';
   if (v.ph === 'explore' || v.ph === 'enc') {
     if (c.dataset.m !== 'f' || c.dataset.k !== v.fl + '-' + v.wins + '-' + v.lap) {
       c.dataset.m = 'f'; c.dataset.k = v.fl + '-' + v.wins + '-' + v.lap;
@@ -503,7 +544,7 @@ function drawTile(n, v, q0) {
     var fsig = v.foes.map(function (f) { return f.n + '|' + f.img; }).join(',');   /* 番人→ボスのように数が同じでも敵が変わったら作りなおす */
     if (c.dataset.m !== 'b' || c.querySelectorAll('.mfoe').length !== v.foes.length || c.dataset.fsig !== fsig) {
       c.dataset.m = 'b'; c.dataset.k = ''; c.dataset.fsig = fsig;
-      c.innerHTML = th + '<div class="mbg" style="background-image:url(' + battleBg(U) + ')"></div><div class="mfoes">' + v.foes.map(function (f, i) { return '<div class="mfoe' + (f.fin ? ' final' : '') + (f.rr ? ' rare r' + f.rr : '') + '" data-i="' + i + '"><img alt="" src="' + esc(f.img) + '"' + (f.gd || f.fin ? ' style="scale:-1 1"' : '') + '><div class="bar hp"><i></i></div></div>'; }).join('') + '</div><div class="mparty"></div><div class="status"></div>';
+      c.innerHTML = th + '<div class="mbg" style="background-image:url(' + (S.kind === 'tr' ? 'img/rikaria/trial/bg-' + S.tr + '.webp' : battleBg(U)) + ')"></div><div class="mfoes">' + v.foes.map(function (f, i) { return '<div class="mfoe' + (f.fin ? ' final' : '') + (f.rr ? ' rare r' + f.rr : '') + '" data-i="' + i + '"><img alt="" src="' + esc(f.img) + '"' + (f.gd || f.fin ? ' style="scale:-1 1"' : '') + '><div class="bar hp"><i></i></div></div>'; }).join('') + '</div><div class="mparty"></div><div class="status"></div>';
     }
     c.querySelector('.th').outerHTML = th;
     c.querySelectorAll('.mfoe').forEach(function (e) {
@@ -567,6 +608,7 @@ async function finish() {
   S.phase = 'saving'; S.tw = { n: cls.town || TOWN_DEFAULT, st: stage1 };   /* tw＝生徒の結果画面の物語に使う（町の名前・段階） */
   await update(ref(db, 'rooms/' + pin + '/state'), { phase: 'saving', tw: S.tw, story: null });
   if (O) return finishOb();
+  if (S.kind === 'tr') return finishTr();
   var up = {}, res = {};
   for (var n of Object.keys(GR)) {
     var R = GR[n], G = R.G, out = E.results(G), snap = E.snapshot(G);
@@ -657,6 +699,51 @@ function showEnd(firstBoss, saveErr) {
   });
   if (firstBoss) { $('endTitle').textContent = U.area + 'の霧が晴れた！'; confetti($('conf'), 50); }
   $('endNote').textContent = saveErr || 'キャラ・班の進み具合を保存しました。次の授業は、班ごとに続きから始まります。';
+  showScreen('s-end');
+}
+/* ------------------------------------------------------------ 天空の試験場（チーム戦）。2026-12-04 */
+function trCount(q, ok, qq) {
+  var s = SETS.filter(function (x) { return setIdOf(x.file) === q._s; })[0], u = s && unitOf(s.grade, s.unit), id = u ? u.id : '?';
+  var o = TRC.u[id] = TRC.u[id] || { a: 0, c: 0, n: u ? u.g + '年 ' + u.unit : '？' }; o.a++; if (ok) o.c++;
+  var k = q._s + '-' + q._i, w = TRC.q[k] = TRC.q[k] || { a: 0, w: 0, t: qq.text, ch: (qq.choices || []).map(function (c) { return c.t || ''; }), cor: qq.correct, ex: qq.ex || '' }; w.a++; if (!ok) w.w++;
+}
+async function finishTr() {
+  var R = GR[Object.keys(GR)[0]], G = R.G, f = Math.max(G.top || 0, G.fl - 1), key = qpath('trialCls/' + S.g + '-' + S.c + '/' + S.tr), up = {}, res = {}, old = null, saveErr = '';
+  try { old = (await get(ref(db, key))).val(); } catch (e) {}
+  var best = !old || f > (old.f || 0);
+  if (best) up[key] = { f: f, u: TS };   /* クラスの最高階だけを残す（ほかのクラスとはくらべない） */
+  var out = E.results(G);
+  for (var u of G.order) {
+    var p = players[u], ch = CH[u], o = out[u]; if (!p || !ch || !o) continue;
+    var r = { exp: o.exp, gold: o.gold, ok: o.ok, ans: o.ans, fl: f, keys: 0, boss: 0, tr: 1 };
+    if (!ch.guest && (await owns(u, p.sid))) { var c2 = await freshChar(p.sid, ch); r.up = addExp(c2, o.exp); r.lv = c2.lv; r.sp = r.up; c2.gold = (c2.gold || 0) + o.gold; c2.u = TS; up[qpath('chars/' + p.sid)] = c2; }
+    res[u] = r;
+  }
+  try { await update(ref(db), up); } catch (e) { saveErr = '記録を保存できませんでした（' + e.message + '）'; }
+  await set(ref(db, 'rooms/' + pin + '/res'), res);
+  await update(ref(db, 'rooms/' + pin + '/state'), { phase: 'end' });
+  music('r-victory'); showEndTr(f, old, best, saveErr);
+}
+function showEndTr(f, old, best, saveErr) {
+  var T = trOf(S.tr), box = $('endGroups'); box.textContent = ''; box.style.gridTemplateColumns = '1fr 1fr';
+  $('endTitle').textContent = '天空の試験場 ・ ' + T.n + '　' + f + '階まで突破！';
+  var a = el('div', 'tr-end'); a.id = 'trEndCls';
+  a.appendChild(el('h3', '', best ? '🎉 クラスの最高記録を更新！（' + f + '階）' : 'クラスの最高記録：' + old.f + '階（今日 ' + f + '階）'));
+  var rows = Object.keys(TRC.u).map(function (k) { return TRC.u[k]; }).sort(function (x, y) { return x.c / x.a - y.c / y.a; });
+  var t = '<table><tr><th>単元</th><th>正答率</th><th>問題数</th></tr>' + rows.map(function (x) { var r = x.c / Math.max(1, x.a); return '<tr><td>' + esc(x.n) + '</td><td class="' + (r < .6 && x.a >= 5 ? 'low' : '') + '">' + Math.round(r * 100) + '%</td><td>' + x.a + '問' + (x.a < 5 ? '（参考）' : '') + '</td></tr>'; }).join('') + '</table>';
+  a.insertAdjacentHTML('beforeend', '<div class="q-sub">クラス全体の単元ごとの正答率（参考値・低い順）</div>' + (rows.length ? t : '<div>まだ答えがありません</div>'));
+  box.appendChild(a);
+  var b = el('div', 'tr-end'); b.id = 'trEndQ'; b.appendChild(el('h3', '', 'まちがいの多かった問題'));
+  var qs = Object.keys(TRC.q).map(function (k) { return TRC.q[k]; }).filter(function (x) { return x.w > 0; }).sort(function (x, y) { return y.w - x.w; }).slice(0, 6);
+  if (!qs.length) b.appendChild(el('div', '', 'まちがえた問題はありませんでした'));
+  qs.forEach(function (x) {
+    var r = el('div', 'wq'), s0 = el('span', '', x.t.slice(0, 40) + (x.t.length > 40 ? '…' : '') + '（' + x.w + '/' + x.a + '人まちがい）'), go = el('button', 'btn sub', '解説を出す'); go.type = 'button';
+    go.onclick = function () { story([{ h: 'みんなでふり返ろう', s: x.t + '\n\n正解：' + x.cor.map(function (i) { return x.ch[i]; }).join('・') + (x.ex ? '\n\n💡 ' + x.ex : '') }]); };
+    r.appendChild(s0); r.appendChild(go); b.appendChild(r);
+  });
+  box.appendChild(b);
+  $('endNote').textContent = saveErr || 'クラスの最高階と、キャラのけいけんち・ゴールドを保存しました。数値は授業改善のための参考値です（評定には使いません）。';
+  if (best && f > 0) confetti($('conf'), 40);
   showScreen('s-end');
 }
 $('btnClose').onclick = async function () { await remove(ref(db, 'rooms/' + pin)); location.reload(); };

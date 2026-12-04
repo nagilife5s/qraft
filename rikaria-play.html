@@ -668,12 +668,12 @@ async function showResult() {
   } else if (r && r.party) {
     var mine = await applyPartyReward(r);
     if (r.boss) { $('rTitle').textContent = U.boss.n + ' を たおした！'; confetti($('conf'), 40); }
-    [['けいけんち', '+' + mine.exp], ['ゴールド', '+' + mine.gold + (mine.capped ? '（今日の上限）' : '')], ['正解', r.ok + '/' + r.ans], ['班の進み', r.fl > 4 ? 'ボスの間' : r.fl + '階 🔑' + r.keys]].forEach(function (x) { var c = el('div', 'card'); c.appendChild(el('span', 'mut', x[0])); c.appendChild(el('b', '', x[1])); box.appendChild(c); });
+    [['けいけんち', '+' + mine.exp], ['ゴールド', '+' + mine.gold + (mine.capped ? '（今日の上限）' : '')], ['正解', r.ok + '/' + r.ans], (r.tr ? ['天空の試験場', r.fl + '階まで'] : ['班の進み', r.fl > 4 ? 'ボスの間' : r.fl + '階 🔑' + r.keys])].forEach(function (x) { var c = el('div', 'card'); c.appendChild(el('span', 'mut', x[0])); c.appendChild(el('b', '', x[1])); box.appendChild(c); });
     if (mine.up) { $('rLv').textContent = 'LEVEL UP! Lv.' + mine.lv; $('rLv').classList.remove('hide'); }
     $('rNote').textContent = mine.saved ? 'ごほうびは自分のキャラに保存しました。' : 'ごほうびを保存できませんでした。通信を確かめて、もう一度ひらいてください。';
   } else if (r) {
     if (r.boss) { $('rTitle').textContent = U.boss.n + ' を たおした！'; $('rStory').textContent = storyBoss(U, tw.n, tw.st, U.g !== state.g).s; $('rStory').classList.remove('hide'); confetti($('conf'), 40); }
-    [['けいけんち', '+' + r.exp], ['ゴールド', '+' + r.gold], ['正解', r.ok + '/' + r.ans], ['班の進み', r.fl > 4 ? 'ボスの間' : r.fl + '階 🔑' + r.keys]].forEach(function (x) { var c = el('div', 'card'); c.appendChild(el('span', 'mut', x[0])); c.appendChild(el('b', '', x[1])); box.appendChild(c); });
+    [['けいけんち', '+' + r.exp], ['ゴールド', '+' + r.gold], ['正解', r.ok + '/' + r.ans], (r.tr ? ['天空の試験場', r.fl + '階まで'] : ['班の進み', r.fl > 4 ? 'ボスの間' : r.fl + '階 🔑' + r.keys])].forEach(function (x) { var c = el('div', 'card'); c.appendChild(el('span', 'mut', x[0])); c.appendChild(el('b', '', x[1])); box.appendChild(c); });
     if (r.up) { $('rLv').textContent = 'LEVEL UP! Lv.' + r.lv; $('rLv').classList.remove('hide'); }
     $('rNote').textContent = (r.ttl ? '称号「' + r.ttl + '」を手に入れた！　' : '') + (r.sp ? 'スキルポイント +' + r.sp + '（次の準備画面で技を上げられる）　' : '') + 'つづきは次の授業で。';
   } else $('rNote').textContent = '結果を読みこめませんでした';

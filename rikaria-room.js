@@ -16,6 +16,8 @@ export function makeRoomDriver(cx) {
     var players = cx.players(), GR = cx.GR;
     if (cx.ended() || !players[u] || !GR[players[u].gp]) return;
     var POOL = cx.pool(), p = cx.P[u] = cx.P[u] || { n: 0, queue: [] };
+    var cap = cx.cap ? cx.cap() : 0;   /* 1人あたりの解答回数の上限（天空の試験場。得意な子ばかりが答えないように。2026-12-04） */
+    if (cap && (p.done || 0) >= cap) { if (!p.capped) { p.capped = true; set(ref(db, 'rooms/' + cx.pin() + '/qs/' + u), { n: p.n + 1, t: '解答回数の上限（' + cap + '問）に達しました。なかまの答えを応援しよう！', img: '', imgAlt: '', ch: [], mu: 0, id: '', wk: 0, cap: 1 }); } return; }
     var st = cx.qst ? cx.qst(u) : null;   /* 生徒ごとの問題の色（2026-11-19） */
     var qi = nextQ(p, POOL, st), q = prepareQuestion(POOL[qi], true); q.qi = qi;
     p.n++; p.cur = q; p.wait = true;
@@ -24,10 +26,11 @@ export function makeRoomDriver(cx) {
   function onAnsBucket(snap) { var n = Number(snap.key), v = snap.val() || {}; Object.keys(v).forEach(function (u) { var p = cx.P[u]; if (p && p.n === n && p.wait) grade(u, v[u]); }); }
   function grade(u, a) {
     var P = cx.P, players = cx.players(), p = P[u], q = p.cur, mask = a.c != null ? (1 << a.c) : a.m, cor = maskOf(q.correct), ok = isMaskCorrect(q, mask), R = cx.GR[players[u].gp];
-    p.wait = false;
+    p.wait = false; p.done = (p.done || 0) + 1;
     var wasDown = R && R.G.mem[u] && R.G.mem[u].dn, mm = R && R.G.mem[u], wasBad = mm && !mm.dn && (mm.seal > 0 || mm.psn > 0) && R.G.ph === 'battle';
     if (R) E.answer(R.G, u, ok);
     var st = cx.qst ? cx.qst(u) : null, pq = cx.pool()[q.qi]; if (st && pq) qstSet(st, pq, qstNext(qstOf(st, pq), ok));
+    if (cx.tally && pq) cx.tally(u, pq, ok, q);   /* 試験場：クラスの成績表のために数える */
     set(ref(db, 'rooms/' + cx.pin() + '/qs/' + u + '/r'), { n: p.n, ok: ok ? 1 : 0, cor: cor, ex: q.ex || '', rv: wasDown ? 1 : 0, cu: ok && wasBad ? 1 : 0 });
     requeueQ(p, q.qi, ok, cx.pool(), st);   /* まちがえた問題は数問あとに */
     setTimeout(function () { sendQ(u); }, ok ? 900 : q.ex ? 5000 : 2600);   /* まちがえて解説が出るときは、読めるように5秒 */
