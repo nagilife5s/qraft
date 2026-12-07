@@ -58,6 +58,7 @@
         <select id="selG" aria-label="学年"><option value="1">1年</option><option value="2">2年</option><option value="3">3年</option></select>
         <select id="selC" aria-label="組"></select>
         <span class="q-sub" id="townInfo"></span>
+        <label class="q-sub" style="margin-left:.6em" title="ほかの学年・組の生徒も、自分のキャラで入れます。町・旗・班の進み・試験場の記録は、ここでえらんだクラスにだけ残ります"><input type="checkbox" id="chkMix"> 学年・組をまぜる</label>
         <button type="button" class="iconbtn" id="btnTown" aria-label="町の名前を変える" title="町の名前を変える" aria-expanded="false">✏️</button>
         <span id="townEdit" class="hide"><input type="text" id="townName" maxlength="12" autocomplete="off" aria-label="町の名前（12文字まで）" placeholder="ルーメンの村">
           <button type="button" class="btn sub" id="townSave">決定</button> <button type="button" class="linkbtn" id="townCancel" style="color:#fff">やめる</button></span></div>
@@ -164,7 +165,9 @@ document.querySelectorAll('.seg').forEach(function (s) { s.addEventListener('cli
 function clsKey() { return $('selG').value + '-' + $('selC').value; }
 function qpath(p) { return 'quest/' + YEAR + '/' + p; }
 function setupErr(m) { $('setupErr').textContent = m; $('setupErr').classList.remove('hide'); }
-function num(sid) { return Number(String(sid || '').split('-')[2]) || 0; }
+function num(sid) { var a = String(sid || '').split('-'); return S && S.mix ? (Number(a[0]) || 0) * 10000 + (Number(a[1]) || 0) * 100 + (Number(a[2]) || 0) : Number(a[2]) || 0; }
+function sidLabel(sid) { var a = String(sid || '').split('-'); return S && S.mix ? a[0] + '年' + a[1] + '組' + a[2] + '番' : (Number(a[2]) || 0) + '番'; }
+function gOf(sid) { return Number(String(sid || '').split('-')[0]) || 0; }
 
 /* ------------------------------------------------------------ 準備 */
 (async function init() {
@@ -327,6 +330,7 @@ $('btnCreate').onclick = async function () {
     for (var k = 0; k < 20; k++) { pin = String(Math.floor(100000 + Math.random() * 900000)); if (!(await get(ref(db, 'rooms/' + pin + '/hostUid'))).exists()) break; }
     await set(ref(db, 'rooms/' + pin + '/hostUid'), uid);
     S = { mode: 'rikaria', phase: 'lobby', bg: 'lab', y: YEAR, g: Number($('selG').value), c: Number($('selC').value), unit: U.id, tl: Number(segVal('segTime')), kind: segVal('segMode'), df: segVal('segDf'), qd: qd };
+    if ($('chkMix').checked) S.mix = true;   /* 学年・組をまぜる（2026-12-07）：生徒が自分の学年・組・番号で入る。クラスの記録は S.g・S.c にだけ */
     if (S.kind === 'tr') { S.tr = segVal('segTr'); S.cap = Number(segVal('segCap')); TRC = { u: {}, q: {} }; }
     if (S.kind === 'ob') { S.ob = Number($('selOb').value); S.sem = Number(segVal('segSem')); if (!S.ob) throw new Error('戦う形態をえらんでください'); }
     await set(ref(db, 'rooms/' + pin + '/state'), S);
@@ -358,11 +362,11 @@ function renderLobby() {
     g[n].sort(function (a, b) { return num(players[a].sid) - num(players[b].sid); }).forEach(function (u) {
       var p = players[u]; if (!p.rd) all = false;
       var sp = el('span', p.rd ? '' : 'ko'); var im = el('img'); im.src = heroImg(p.j, p.lk, p.pr); im.alt = ''; sp.appendChild(im);
-      sp.appendChild(document.createTextNode(num(p.sid) + '番 ' + p.nick));
+      sp.appendChild(document.createTextNode(sidLabel(p.sid) + ' ' + p.nick));
       var x = el('button', 'chip-x', '×'); x.type = 'button'; x.title = '退出させる'; x.setAttribute('aria-label', p.nick + 'を退出させる');
       x.onclick = function () {
         /* まちがえて押しても取り消せるように確かめる（退出になると、同じ部屋にはもう入れない。2026-11-15 テストプレイ） */
-        if (!confirm(num(p.sid) + '番 ' + p.nick + ' さんを退出させますか？\n退出させると、この部屋にはもう入れません。')) return;
+        if (!confirm(sidLabel(p.sid) + ' ' + p.nick + ' さんを退出させますか？\n退出させると、この部屋にはもう入れません。')) return;
         var up = {}; up['kicked/' + u] = true; up['players/' + u] = null; update(ref(db, 'rooms/' + pin), up); };
       sp.appendChild(x); mm.appendChild(sp);
     });
@@ -389,7 +393,7 @@ async function loadChar(u) {
 }
 /* 授業のチーム戦も、班の平均レベルで敵のHPを上げる（なかまと冒険と同じ。2026-11-19） */
 function teamHpX(us) { var L = us.map(function (u) { return (CH[u] && CH[u].lv) || 1; }); return E.partyHpX(L.reduce(function (a, b) { return a + b; }, 0) / Math.max(1, L.length)); }
-function memOf(u) { var p = players[u], ch = CH[u], st = statsOf(ch, true); return { id: u, name: ch.n || p.nick, j: ch.j, lk: ch.lk || p.lk, lv: ch.lv || 1, atk: st.atk, def: st.def, mhp: st.mhp, cut: st.cut, healX: st.healX, crit: st.crit, mmp: st.mmp, sr: ch.sr || {}, ld: ch.ld || null, pr: ch.pr ? 1 : 0, tt: titleOf(ch), it: carryOf(u) }; }   /* pr 昇格・tt 称号（2026-11-23） */
+function memOf(u) { var p = players[u], ch = CH[u], st = statsOf(ch, true); return { gg: S && S.mix ? gOf(p.sid) : 0, id: u, name: ch.n || p.nick, j: ch.j, lk: ch.lk || p.lk, lv: ch.lv || 1, atk: st.atk, def: st.def, mhp: st.mhp, cut: st.cut, healX: st.healX, crit: st.crit, mmp: st.mmp, sr: ch.sr || {}, ld: ch.ld || null, pr: ch.pr ? 1 : 0, tt: titleOf(ch), it: carryOf(u) }; }   /* pr 昇格・tt 称号（2026-11-23） */
 /* 持っていく持ち物（準備画面で生徒が選んだ回復系を1つ。players/<uid>/it。自分のキャラが持っているものだけ） */
 function carryOf(u) { var p = players[u] || {}, ch = CH[u], k = String(p.it || '').replace(/^!/, ''); return ch && !ch.guest && isCarry(k) && ch.inv && ch.inv[k] > 0 ? k : ''; }
 function progPath(n) { return qpath('teams/' + S.g + '-' + S.c + '/' + U.id + '/' + n); }
@@ -641,7 +645,7 @@ async function finish() {
 }
 /* オブリオン戦の保存：クラスの「次の形態・残りHP・参加した人」。倒したら、その形態に一度でも参加した人全員にごほうび */
 function obReward(c2, r) {
-  var rw = diffOf(O.df).rw, ox = Math.round(REWARD.ob.exp * rw), lvUp = addExp(c2, ox), gd = Math.round(goldOf('ob', S.g) * rw); c2.gold = (c2.gold || 0) + gd;   /* 学年の倍率（1年100・2年190・3年300）。クラスの学年で決まる */
+  var rw = diffOf(O.df).rw, ox = Math.round(REWARD.ob.exp * rw), lvUp = addExp(c2, ox), gd = Math.round(goldOf('ob', S.mix ? gOf(p.sid) || S.g : S.g) * rw); c2.gold = (c2.gold || 0) + gd;   /* 学年の倍率（1年100・2年190・3年300）。クラスの学年で決まる */
   c2.sp = (c2.sp || 0) + REWARD.ob.sp; c2.spt = (c2.spt || 0) + REWARD.ob.sp;
   c2.ttl = Object.assign({}, c2.ttl || {}); c2.ttl['ob' + O.k] = obTitle(O.k);
   if (r) { r.ttl = obTitle(O.k); r.sp = (r.sp || 0) + REWARD.ob.sp + lvUp; r.up = (r.up || 0) + lvUp; r.lv = c2.lv; r.exp += ox; r.gold += gd; }

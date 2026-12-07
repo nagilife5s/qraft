@@ -80,7 +80,7 @@ export function addMember(G, m) {
   var J = JOBS[m.j] || JOBS.warrior;
   G.mem[m.id] = { id: m.id, name: m.name, j: JOBS[m.j] ? m.j : 'warrior', lk: m.lk, lv: m.lv || 1, atk: m.atk || J.atk, def: m.def != null ? m.def : J.def,
     mx: m.mhp || J.hp, hp: m.mhp || J.hp, mp: 0, mm: m.mmp || MP_MAX, cut: m.cut || 1, hx: m.healX || 1, cr: m.crit || 0, dn: 0, tg: 0, streak: 0, sr: m.sr || {}, ld: loadoutOf({ j: m.j, lv: m.lv, ld: m.ld, pr: m.pr }), pr: m.pr ? 1 : 0, tt: String(m.tt || '').slice(0, 12),   /* pr 昇格・tt 称号（2026-11-23） */
-    elem: 'fire', mode: 'atk', nextCrit: 0, keep: 0, gs: null, counter: null, rw: { exp: 0, gold: 0, ok: 0, ans: 0, dmg: 0, heal: 0, zk: 0 }, here: true,
+    elem: 'fire', mode: 'atk', nextCrit: 0, keep: 0, gs: null, counter: null, rw: { exp: 0, gold: 0, ok: 0, ans: 0, dmg: 0, heal: 0, zk: 0 }, here: true, gg: m.gg || 0,   /* gg＝その人の学年（学年をまぜた部屋。ゴールドの倍率） */
     it: isCarry(m.it) ? m.it : '', itUsed: false };   /* it＝持っていく持ち物（回復系を1つ。1回の授業で1回だけ使える） */
   if (G.order.indexOf(m.id) < 0) G.order.push(m.id);
 }
@@ -475,7 +475,7 @@ function hurt(G, m, d, f) {
 
 /* ------------------------------------------------------------ 勝ち・全滅 */
 /* ゴールドは学年の倍率をかける（goldOf） */
-function give(G, r, kind) { var gd = kind ? goldOf(kind, G.gg || (G.unit && G.unit.g)) : r.gold; present(G).forEach(function (m) { m.rw.exp += r.exp * lapX(G.lap).exp; m.rw.gold += gd; }); }
+export function give(G, r, kind) { present(G).forEach(function (m) { var gd = kind ? goldOf(kind, m.gg || G.gg || (G.unit && G.unit.g)) : r.gold; m.rw.exp += r.exp * lapX(G.lap).exp; m.rw.gold += gd; }); }
 function win(G) {
   if (G.ph !== 'battle') return;
   G.ph = 'result'; G.resT = 3; G.grp.reveal = 0;

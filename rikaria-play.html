@@ -36,7 +36,7 @@
     <input class="field" id="pin" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="123456">
     <button class="btn" id="btnPin" type="button">つぎへ</button>
     <div id="numBox" class="hide" style="display:flex;flex-direction:column;gap:.6em;align-items:center">
-      <b id="clsLabel"></b><b>出席番号</b><div class="numgrid" id="nums"></div>
+      <b id="clsLabel"></b><div id="mixPick" class="hide" style="display:flex;gap:.5em;align-items:center"><select id="myG" aria-label="自分の学年"><option value="1">1年</option><option value="2">2年</option><option value="3">3年</option></select><select id="myC" aria-label="自分の組"></select></div><b>出席番号</b><div class="numgrid" id="nums"></div>
     </div>
     <div id="joinErr" class="err hide" role="alert"></div>
   </div>
@@ -173,7 +173,7 @@ if (PARTY) { try { MYQ = JSON.parse(localStorage.getItem('qraft.quest.me') || 'n
   if (qp) $('pin').value = qp; else if (saved) $('pin').value = saved.pin;
   if (saved && (!qp || qp === saved.pin)) {   /* 自動で入り直すのはプレイ中の部屋だけ（待合室のまま残った古い部屋に入ってしまった。2026-12-01） */
     var sst = (await get(ref(db, 'rooms/' + saved.pin + '/state'))).val();
-    if (sst && sst.mode === 'rikaria' && (sst.phase === 'run' || sst.phase === 'saving')) { if (await openRoom(saved.pin, true)) pickNum(saved.n, true); }
+    if (sst && sst.mode === 'rikaria' && (sst.phase === 'run' || sst.phase === 'saving')) { if (await openRoom(saved.pin, true)) pickNum(saved.n, true, saved.g, saved.c); }
     else { try { localStorage.removeItem('qraft.rikaria'); } catch (e) {} $('pin').value = qp || ''; if (qp) openRoom(qp, false); }
   }
   else if (qp) openRoom(qp, false);
@@ -204,7 +204,9 @@ async function openRoom(p, silent) {
   }
   if ((await get(ref(db, 'rooms/' + p + '/kicked/' + uid))).exists()) { msg('この部屋から退出になりました'); return false; }
   pin = p; state = st; U = unitById(st.unit);
-  $('clsLabel').textContent = st.g + '年' + st.c + '組';
+  $('clsLabel').textContent = st.mix ? '自分の学年・組をえらんでね（学年をまぜた部屋）' : st.g + '年' + st.c + '組';
+  $('mixPick').classList.toggle('hide', !st.mix);
+  if (st.mix && !$('myC').options.length) { for (var k = 1; k <= 9; k++) { var o = document.createElement('option'); o.value = k; o.textContent = k + '組'; $('myC').appendChild(o); } $('myG').value = String(st.g); $('myC').value = String(st.c); }
   var box = $('nums'); box.textContent = '';
   for (var i = 1; i <= 40; i++) (function (n) { var b = el('button', '', String(n)); b.type = 'button'; b.onclick = function () { pickNum(n, false); }; box.appendChild(b); })(i);
   $('numBox').classList.remove('hide'); $('btnPin').classList.add('hide'); $('pin').disabled = true;
@@ -212,13 +214,16 @@ async function openRoom(p, silent) {
 }
 function msg(t) { $('msgT').textContent = t; try { localStorage.removeItem('qraft.rikaria'); } catch (e) {} showScreen('s-msg'); }   /* 覚えていた部屋を消す（残っていると「参加画面へ」を押しても同じ文にもどった。2026-11-15） */
 
-async function pickNum(n, silent) {
-  sid = PARTY ? MYQ.g + '-' + MYQ.c + '-' + MYQ.n : state.g + '-' + state.c + '-' + n;
+function myGC() { return PARTY ? { g: MYQ.g, c: MYQ.c } : state.mix ? { g: Number($('myG').value), c: Number($('myC').value) } : { g: state.g, c: state.c }; }   /* 学年をまぜた部屋では、自分の学年・組（2026-12-07） */
+async function pickNum(n, silent, sg, sc) {
+  if (!PARTY && state.mix && sg) { $('myG').value = String(sg); $('myC').value = String(sc); }
+  var gc = myGC();
+  sid = PARTY ? MYQ.g + '-' + MYQ.c + '-' + MYQ.n : gc.g + '-' + gc.c + '-' + n;
   document.querySelectorAll('#nums button').forEach(function (b) { b.classList.toggle('on', Number(b.textContent) === n); });
-  if (!(await ensureOwner({ db: db, ref: ref, get: get, set: set }, state.y, sid, uid, PARTY ? MYQ.g + '年' + MYQ.c + '組' + MYQ.n + '番' : state.g + '年' + state.c + '組' + n + '番'))) return;
+  if (!(await ensureOwner({ db: db, ref: ref, get: get, set: set }, state.y, sid, uid, PARTY ? MYQ.g + '年' + MYQ.c + '組' + MYQ.n + '番' : gc.g + '年' + gc.c + '組' + n + '番'))) return;
   try {
     ch = (await get(ref(db, 'quest/' + state.y + '/chars/' + sid))).val();
-    try { localStorage.setItem('qraft.rikaria', JSON.stringify({ pin: pin, n: n })); } catch (e) {}
+    try { localStorage.setItem('qraft.rikaria', JSON.stringify({ pin: pin, n: n, g: gc.g, c: gc.c })); } catch (e) {}
     if (!ch) return PARTY ? msg('キャラがまだありません。先に「ひとりで冒険」でキャラをつくってね。') : makeScreen();
     if (migrateChar(ch)) {   /* 第1版のキャラ：振っていたポイントを返して第2版に */
       ch.u = TS; await set(ref(db, 'quest/' + state.y + '/chars/' + sid), ch); lastWrite = Date.now();
@@ -251,7 +256,7 @@ $('btnMake').onclick = async function () {
   var nm = $('cname').value.trim();
   if (!nm) { err('makeErr', 'キャラの名前を入れてください'); return; }
   $('btnMake').disabled = true;
-  ch = newChar(nm, job, look, state.g); ch.u = TS;   /* 学年の目安のレベルから（2年 Lv16・3年 Lv30。スキルポイントも持って始まる） */
+  ch = newChar(nm, job, look, Number(sid.split('-')[0]) || state.g); ch.u = TS;   /* 学年の目安のレベルから（2年 Lv16・3年 Lv30。スキルポイントも持って始まる） */
   try { await set(ref(db, 'quest/' + state.y + '/chars/' + sid), ch); groupScreen(); }
   catch (e) { err('makeErr', 'キャラを作れませんでした（ほかの人が先に作ったかもしれません）'); $('btnMake').disabled = false; }
 };
@@ -672,7 +677,7 @@ async function showResult() {
     if (mine.up) { $('rLv').textContent = 'LEVEL UP! Lv.' + mine.lv; $('rLv').classList.remove('hide'); }
     $('rNote').textContent = mine.saved ? 'ごほうびは自分のキャラに保存しました。' : 'ごほうびを保存できませんでした。通信を確かめて、もう一度ひらいてください。';
   } else if (r) {
-    if (r.boss) { $('rTitle').textContent = U.boss.n + ' を たおした！'; $('rStory').textContent = storyBoss(U, tw.n, tw.st, U.g !== state.g).s; $('rStory').classList.remove('hide'); confetti($('conf'), 40); }
+    if (r.boss) { $('rTitle').textContent = U.boss.n + ' を たおした！'; $('rStory').textContent = storyBoss(U, tw.n, tw.st, U.g !== Number(sid.split('-')[0])).s; $('rStory').classList.remove('hide'); confetti($('conf'), 40); }
     [['けいけんち', '+' + r.exp], ['ゴールド', '+' + r.gold], ['正解', r.ok + '/' + r.ans], (r.tr ? ['天空の試験場', r.fl + '階まで'] : ['班の進み', r.fl > 4 ? 'ボスの間' : r.fl + '階 🔑' + r.keys])].forEach(function (x) { var c = el('div', 'card'); c.appendChild(el('span', 'mut', x[0])); c.appendChild(el('b', '', x[1])); box.appendChild(c); });
     if (r.up) { $('rLv').textContent = 'LEVEL UP! Lv.' + r.lv; $('rLv').classList.remove('hide'); }
     $('rNote').textContent = (r.ttl ? '称号「' + r.ttl + '」を手に入れた！　' : '') + (r.sp ? 'スキルポイント +' + r.sp + '（次の準備画面で技を上げられる）　' : '') + 'つづきは次の授業で。';
