@@ -8477,6 +8477,26 @@
   "kind": "基礎"
  },
  {
+  "file": "sets/jf6a60e8.json",
+  "title": "宇宙の基礎（まとめ）",
+  "count": 17,
+  "types": {
+   "choice": 5,
+   "multi": 0,
+   "text": 12
+  },
+  "enc": true,
+  "grade": 3,
+  "unit": "天体",
+  "field": "地学",
+  "uo": 11,
+  "no": 13,
+  "otitle": "宇宙の基礎（まとめ）",
+  "ch": 3,
+  "chapter": "第3章 宇宙の広がり",
+  "kind": "基礎"
+ },
+ {
   "file": "sets/06c5654b.json",
   "title": "宇宙の基礎２",
   "count": 11,
