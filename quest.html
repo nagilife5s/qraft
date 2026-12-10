@@ -6,8 +6,8 @@
 <title>Qraft クエスト（ひとりで冒険）</title>
 <link rel="icon" type="image/png" href="img/favicon-32.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="theme.css?v=20261209170231">
-<link rel="stylesheet" href="quest.css?v=20261209170231">
+<link rel="stylesheet" href="theme.css?v=20261210175205">
+<link rel="stylesheet" href="quest.css?v=20261210175205">
 <style>
   .hud-btns { display:flex; gap:.4em; }
   .hud-btns .btn { font-size:.85em; padding:.35em .9em; }
@@ -71,7 +71,7 @@
   .sk-wrap .skills:focus-visible { outline:.15em solid #ffd23f; outline-offset:.2em; }
   .sk-more { position:absolute; left:0; right:1em; bottom:0; padding:2.2em 0 .3em; text-align:center; font-weight:900; color:#ffe27a; pointer-events:none; background:linear-gradient(transparent, rgba(20,12,50,.95) 60%); transition:opacity .2s; }
   .sk-more.off { opacity:0; }
-  /* rikaria.css の窓・メニューの行（quest.css?v=20261209170231 と混ぜないよう .gm-bg の中だけ） */
+  /* rikaria.css の窓・メニューの行（quest.css?v=20261210175205 と混ぜないよう .gm-bg の中だけ） */
 .gm-bg .cur { position:absolute; top:50%; width:.62em; height:.95em; margin-top:-.475em; opacity:0; pointer-events:none;
   background:linear-gradient(135deg, #ffffff, #7ff0ff 40%, #1fb6e8 75%, #1a6fc0); clip-path:polygon(50% 0, 100% 50%, 50% 100%, 0 50%); filter:drop-shadow(0 0 .3em #35e0ff) drop-shadow(0 0 .15em #fff); }
 .gm-bg .win { position:relative; width:min(34em, 94%); margin-top:1.4em; background:rgba(10,12,44,.86); border:.18em solid #fff; border-radius:.7em; box-shadow:0 0 0 .22em rgba(10,12,44,.86), 0 .8em 2em rgba(0,0,0,.55); padding:1.5em .9em .8em; }
@@ -233,27 +233,27 @@
 
 </div>
 
-<script src="firebase-config.js?v=20261209170231"></script>
+<script src="firebase-config.js?v=20261210175205"></script>
 <script type="module">
-import { bgm, preload } from './sound.js?v=20261209170231';
-import { dungeonArt, autoTorches } from './dungeon-art.js?v=20261209170231';
-import { townArt } from './town-art.js?v=20261209170231';
-import { dgBuild, DG_FLOORS } from './dungeon5.js?v=20261209170231';
-import { loadHomeSets, signIn, db, ref, set, get, update, $, el, showScreen, shuffle, prepareQuestion, maskOf, isMaskCorrect, nextQ, requeueQ, isTextCorrect, mountSetPicker, loadQEdits, applyQEdits, makeAdvLog, makeQStat, weakQueue, qstOf } from './lib.js?v=20261209170231';
+import { bgm, preload } from './sound.js?v=20261210175205';
+import { dungeonArt, autoTorches } from './dungeon-art.js?v=20261210175205';
+import { townArt } from './town-art.js?v=20261210175205';
+import { dgBuild, DG_FLOORS } from './dungeon5.js?v=20261210175205';
+import { loadHomeSets, signIn, db, ref, set, get, update, $, el, showScreen, shuffle, prepareQuestion, maskOf, isMaskCorrect, nextQ, requeueQ, isTextCorrect, mountSetPicker, loadQEdits, applyQEdits, makeAdvLog, makeQStat, weakQueue, qstOf } from './lib.js?v=20261210175205';
 import { addExp, expToNext, LV_MAX, migrateChar, newChar, JOBS as RJOBS, JOB_KEYS, LEARN, RANK_POW, RANK_SEC, LOAD_N, ELEMS, ELEM, UNITS,
          heroImg, fieldImg, skillName, rankOf, rankCost, canRankUp, rankUp, spUsed, loadoutOf, weakOf, statsOf, unitOf, zakoImg, bossImg, battleBg, gearImg, itemImg, iconHtml,
-         UP_PRICE, UP_MAX, upOf, canSmith, upName, zkAdd, zkBit, zkHas, zkCount, zkList, ZK_N, zkTitle, URA, uraName, uraTitle, extraTitles, unitsOf,
+         UP_PRICE, UP_MAX, upOf, canSmith, upName, GEAR_TIERS, zkAdd, zkBit, zkHas, zkCount, zkList, ZK_N, zkTitle, URA, uraName, uraTitle, extraTitles, unitsOf,
          upPrice, MS, msClaim, UBB_GOLD, ubBetter, uraPerfectTitle, czkOf, czkTitle, rollZako, zakoOf, RARE, skillFx, elemFx, ATK_FX,
-         PRO_SK, PRO_LV, PROMO, PRO_X, jobLabel, canPromote, skGot, skShown, hidGot, HID_SK, HID_LV, MASTER, mtAdd, mtHas, mtOf, masterTitle, masterCount, titleOf, udOpen, udX, UD_NEED, UD_FLOORS, advMap } from './rikaria-data.js?v=20261209170231';
-import { fxImg } from './rikaria-view.js?v=20261209170231';
-import { CARDS, CD_UNITS, CD_GOLD, cdN, cdHas, cdCount, cdAdd, cdRoll, cdBonusDue, cdTitle, cdTitles } from './rikaria-cards.js?v=20261209170231';
-import { EX, EX_ID, EX_FLOORS, exOf, exDf, exSets, exCount, exLack, exPick, exRate, exFloor, exDone, exSave } from './exam-tower.js?v=20261209170231';
-import { loadHard, makePool } from './hardq.js?v=20261209170231';
-import { TR, TR_TOP, TR_TIER, TR_HR, trOf, trBoss, trTier, trHpK, trHit, trRank, trNext, trCap, trGoal, trOffer, trAdd, trRows, trTierSum, trReview, trSets, trUa } from './trial.js?v=20261209170231';
-import { DIFF, QDIFF } from './rikaria-data.js?v=20261209170231';
+         PRO_SK, PRO_LV, PROMO, PRO_X, jobLabel, canPromote, skGot, skShown, hidGot, HID_SK, HID_LV, MASTER, mtAdd, mtHas, mtOf, masterTitle, masterCount, titleOf, udOpen, udX, UD_NEED, UD_FLOORS, advMap } from './rikaria-data.js?v=20261210175205';
+import { fxImg } from './rikaria-view.js?v=20261210175205';
+import { CARDS, CD_UNITS, CD_GOLD, cdN, cdHas, cdCount, cdAdd, cdRoll, cdBonusDue, cdTitle, cdTitles } from './rikaria-cards.js?v=20261210175205';
+import { EX, EX_ID, EX_FLOORS, exOf, exDf, exSets, exCount, exLack, exPick, exRate, exFloor, exDone, exSave } from './exam-tower.js?v=20261210175205';
+import { loadHard, makePool } from './hardq.js?v=20261210175205';
+import { TR, TR_TOP, TR_TIER, TR_HR, trOf, trBoss, trTier, trHpK, trHit, trRank, trNext, trCap, trGoal, trOffer, trAdd, trRows, trTierSum, trReview, trSets, trUa } from './trial.js?v=20261210175205';
+import { DIFF, QDIFF } from './rikaria-data.js?v=20261210175205';
 import { fiscalYear, ENEMIES, TOWN, TOWN_DEFAULT,
          weaponList, armorList, weaponName, armorName, TOWN_MAX, soloDayCap, dayNo, ITEMS, ITEM_KEYS, FACS, RESPEC_COST, JOBCHG_GOLD, ensureOwner, battleGuide,
-         soloMult, soloReward, soloEnemyHp, soloBossHp, soloEnemyAtkX, BOSS, cmdImg, placeFacNpcs } from './quest.js?v=20261209170231';
+         soloMult, soloReward, soloEnemyHp, soloBossHp, soloEnemyAtkX, BOSS, cmdImg, placeFacNpcs } from './quest.js?v=20261210175205';
 
 /* 受験の塔は、新しいエリアとして作り直すので入口を出さない（本人 2026-12-04）。コードは残す。画面テストだけ ?emu=1&tower=1 で出す */
 var EX_ON = /emu=1/.test(location.search) && /[?&]tower=1/.test(location.search);
@@ -562,7 +562,7 @@ function buildTown(st) {
   if (st < 10) look[4] = 'hut';
   if (st < 11) look[5] = 'castle-ruin'; else if (st < 12) look[5] = 'castle-scaffold';
   NPCS.forEach(function (n) { g[n.y][n.x] = 'N'; });
-  /* 施設の6人（全身の絵）を、それぞれの施設の前に立たせる。行けるマスを減らさない場所だけ（quest.js?v=20261209170231 placeFacNpcs。2026-11-17） */
+  /* 施設の6人（全身の絵）を、それぞれの施設の前に立たせる。行けるマスを減らさない場所だけ（quest.js?v=20261210175205 placeFacNpcs。2026-11-17） */
   var fnpc = placeFacNpcs(g, blds, [16, 11], function (c) { return BLOCK.has(c); }, [4, 11]);
   return { g: g, blds: blds, fountain: [16, 11], dry: st < 4, start: [4, 11], st: st, tiles: tiles, props: props, objs: objs, look: look, fog: st < 2 ? 2 : st < 4 ? 1 : 0, fnpc: fnpc };
 }
@@ -954,6 +954,7 @@ function plaza() {
   m.appendChild(el('div', 'mut', town() + 'の真ん中。' + (MAPS.town.dry ? '噴水はこわれて、水が出ていない。' : '') + 'ボスを倒すたびに、町に知識がもどってくる。'));
   closeBtn(m); m.classList.remove('hide');
 }
+function gearDesc(g) { return g.k === GEAR_TIERS ? g.d + '。鍛冶屋で＋' + UP_MAX + 'まで鍛えられる' : g.d; }
 function shop(fi) {
   var f = FACS[fi], m = $('fdMsg'); m.textContent = '';
   m.appendChild(el('h3', '', f.ic + ' ' + f.nm));
@@ -1002,10 +1003,8 @@ function shop(fi) {
   }
   if (fi === 3) {
     var eq = ch.eq || {};
-    weaponList(ch.j, stage()).filter(function (w) { return w.open; }).forEach(function (w) { row(gearImg(ch.j, w.id), w.n, w.d, w.p, eq.w === w.id ? '装備中' : '', async function () { ch.gold -= w.p; ch.eq = Object.assign({}, ch.eq || {}, { w: w.id }); return await saveChar(); }); });
-    armorList(ch.j, stage()).filter(function (a) { return a.open; }).forEach(function (a) { row(gearImg(ch.j, a.id), a.n, a.d, a.p, eq.a === a.id ? '装備中' : '', async function () { ch.gold -= a.p; ch.eq = Object.assign({}, ch.eq || {}, { a: a.id }); var ok = await saveChar(); if (ok) HP = statsOf(ch).mhp; return ok; }); });
-    var nx = weaponList(ch.j, stage()).filter(function (w) { return !w.open; })[0];
-    if (nx) m.appendChild(el('div', 'mut', '町が「' + TOWN[nx.st].n + '」になると、次の品が入荷します。'));
+    weaponList(ch.j, stage()).filter(function (w) { return w.open; }).forEach(function (w) { row(gearImg(ch.j, w.id), w.n, gearDesc(w), w.p, eq.w === w.id ? '装備中' : '', async function () { ch.gold -= w.p; ch.eq = Object.assign({}, ch.eq || {}, { w: w.id }); return await saveChar(); }); });
+    armorList(ch.j, stage()).filter(function (a) { return a.open; }).forEach(function (a) { row(gearImg(ch.j, a.id), a.n, gearDesc(a), a.p, eq.a === a.id ? '装備中' : '', async function () { ch.gold -= a.p; ch.eq = Object.assign({}, ch.eq || {}, { a: a.id }); var ok = await saveChar(); if (ok) HP = statsOf(ch).mhp; return ok; }); });
     m.appendChild(el('div', 'mut', '買うと、いま付けている物と付け替えます（前の物は店が引き取ります）。'));
   }
   if (fi === 4) {
@@ -1031,6 +1030,10 @@ function shop(fi) {
     m.appendChild(tb);
   }
   if (list.children.length) m.appendChild(list);
+  if (fi === 3) [['武器', weaponList], ['防具', armorList]].forEach(function (x) {
+    var nx = x[1](ch.j, stage()).filter(function (g) { return !g.open; })[0];
+    if (nx) m.appendChild(el('div', 'mut', '次の' + x[0] + '（' + nx.n + '）は、町が段階' + nx.st + 'になると並ぶ。今は段階' + stage() + '。'));
+  });
   var out = el('button', 'btn sub', fi >= 1 && fi <= 3 ? '店を出る' : '外へ出る'); out.style.fontSize = '1em'; out.onclick = function () { m.classList.add('hide'); }; var ft = el('div', 'fd-foot'); ft.appendChild(out); m.appendChild(ft);
   m.classList.remove('hide');
 }
@@ -1038,6 +1041,12 @@ function shop(fi) {
 /* ------------------------------------------------------------ 鍛冶屋（メニューから。2026-11-19）
  * 6段目の武器・防具を ＋1〜＋5 まで鍛える（ch.up = { w, a }）。1回の保存で ＋1 だけ・ゴールドはちょうど値段の分だけ減る（ルールも同じ） */
 function smithCut(k) { return statsOf(Object.assign({}, ch, { up: { w: upOf(ch, 'w'), a: k } })).cut; }
+/* 6段目を付けていない欄に出す、鍛えられるようになるまでの道すじ（g＝6段目の品） */
+function smithHint(g) {
+  var left = g.st - stage();
+  if (left <= 0) return '6段目（' + g.n + '）を' + FACS[3].nm + 'で買って付けると鍛えられる。';
+  return '6段目（' + g.n + '）は、町が段階' + g.st + 'になると' + FACS[3].nm + 'に並ぶ。今の町は段階' + stage() + '。あと' + left + '段階（単元ボスをクラスで最初に倒すと町が1段階進む）。';
+}
 /* 教会で新しい職業と見た目をえらぶ。えらんだら {j, lk}、やめたら null（2026-11-20） */
 function pickJob() {
   return new Promise(function (done) {
@@ -1076,7 +1085,7 @@ function smithShop() {
     var nm = el('div'); nm.appendChild(el('b', '', x[2])); nm.appendChild(document.createTextNode(' ')); nm.appendChild(el('span', 'plus', '+' + k)); d.appendChild(nm);
     var pp = el('div', 'pips', '◆'.repeat(k)); pp.appendChild(el('i', '', '◇'.repeat(UP_MAX - k))); d.appendChild(pp);
     if (ok) d.appendChild(el('div', '', x[4](k) + (k < UP_MAX ? ' → ' + x[4](k + 1) : '')));
-    else d.appendChild(el('div', 'mut', '6段目（' + (sl === 'w' ? weaponList : armorList)(ch.j)[5].n + '）を付けると鍛えられる'));
+    else d.appendChild(el('div', 'mut', smithHint((sl === 'w' ? weaponList : armorList)(ch.j)[GEAR_TIERS - 1])));
     var b = el('button', 'go', !ok ? 'まだ鍛えられない' : k >= UP_MAX ? '最大まで鍛えた！' : '鍛える（💰 ' + c + '）'); b.type = 'button';
     b.disabled = !ok || k >= UP_MAX || (ch.gold || 0) < c;
     b.onclick = async function () {
@@ -1266,7 +1275,7 @@ function srcBox(a) {
   opt('sets', '問題セットをえらぶ ', ed);
   return box;
 }
-/* 問題セットをえらぶ画面。先生の準備画面（rikaria-host.html）と同じ選び方（lib.js?v=20261209170231 の mountSetPicker：学年→題名でさがす→単元ごとの一覧）。2026-11-16 */
+/* 問題セットをえらぶ画面。先生の準備画面（rikaria-host.html）と同じ選び方（lib.js?v=20261210175205 の mountSetPicker：学年→題名でさがす→単元ごとの一覧）。2026-11-16 */
 function setDialog(a) {
   var bg = el('div', 'pk-bg'), box = el('div', 'pk'); bg.appendChild(box); bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true'); bg.setAttribute('aria-label', '問題セットをえらぶ');
   var top = el('div', 'row'); top.appendChild(el('b', 'grow', '問題セットをえらぶ（いくつでも）'));
