@@ -79,16 +79,13 @@ await t('ゴールド+201は弾く', () => assertFails(save(alice, { gold: 211 }
 await t('その日の記録なしでゴールドは増やせない', () => assertFails(save(alice, { gold: 4 })));
 await t('その日の稼ぎをごまかせない（gg が足りない）', () => assertFails(save(alice, { gold: 4, gd: DAYNO(), gg: 2 })));
 await t('ほかの日の番号ではゴールドを増やせない', () => assertFails(save(alice, { gold: 4, gd: DAYNO() + 1, gg: 2 })));
-await t('1年は1日50Gをこえられない', () => assertFails(save(alice, { gold: 51, gd: DAYNO(), gg: 51 })));
-await t('1年は1日50Gまでなら保存できる', () => assertSucceeds(save(alice, { gold: 50, gd: DAYNO(), gg: 50 })));
+await t('1年の前の上限 50G まで保存できる', () => assertSucceeds(save(alice, { gold: 50, gd: DAYNO(), gg: 50 })));
 await age(SID);
-await t('上限に達したあとはゴールドを増やせない', () => assertFails(save(alice, { gold: 52, gd: DAYNO(), gg: 52 })));
-await t('上限に達しても経験値はもらえる', () => assertSucceeds(save(alice, { exp: 40 })));
+await t('経験値だけの報酬も保存できる', () => assertSucceeds(save(alice, { exp: 40 })));
 await age(SID);
 await t('次の日は gg を数え直せる', async () => { await seed(async (d) => d.ref(P('chars/' + SID)).update({ gd: DAYNO() - 1 })); await assertSucceeds(save(alice, { gold: 56, gd: DAYNO(), gg: 6 })); });
-await t('3年は1日150Gまで', async () => { await seed(async (d) => { await d.ref(P('keys/3-2-3')).set('abc333'); await d.ref(P('chars/3-2-3')).set(Object.assign({}, base, { gold: 0, gd: DAYNO(), gg: 145, u: Date.now() - 60000 })); }); await claim(alice, 'alice', '3-2-3', 'abc333');
-  await assertFails(alice.ref(P('chars/3-2-3')).set(Object.assign({}, base, { gold: 6, gd: DAYNO(), gg: 151 })));
-  await assertSucceeds(alice.ref(P('chars/3-2-3')).set(Object.assign({}, base, { gold: 5, gd: DAYNO(), gg: 150 }))); });
+await t('3年でも1日150Gをこえて保存できる', async () => { await seed(async (d) => { await d.ref(P('keys/3-2-3')).set('abc333'); await d.ref(P('chars/3-2-3')).set(Object.assign({}, base, { gold: 0, gd: DAYNO(), gg: 145, u: Date.now() - 60000 })); }); await claim(alice, 'alice', '3-2-3', 'abc333');
+  await assertSucceeds(alice.ref(P('chars/3-2-3')).set(Object.assign({}, base, { gold: 6, gd: DAYNO(), gg: 151 }))); });
 await age(SID);
 await t('bc は経験値が少ない書き込みではつけられない', () => assertFails(save(alice, { exp: 60, bc: { matter: true }, zk: { matter: 1024 } })));
 await t('bc は図鑑のボスの印がないとつけられない', () => assertFails(save(alice, { exp: 110, bc: { matter: true } })));
@@ -315,7 +312,7 @@ await t('先生はオブリオンのごほうび（1年+100G・3年+300G・経�
   [P('chars/3-2-3')]: Object.assign({}, base, { lv: 30, exp: 400, gold: 40 + 300 + 180, sp: 32, spt: 32, gd: DAYNO(), gg: 30, ttl: { ob1: 'オブリオンを封じた者' } }),
   [P('classes/1-2/ob')]: { k: 2, hp: 0, mx: 0, sem: 1, t: TS }, [P('classes/1-2/obDone/1')]: true, [P('classes/1-2/town')]: 'リカリア', [P('classes/1-2/stage')]: 1,
 })));
-await t('生徒の端末からはチーム戦の額（+100G）を書けない', async () => { await age(SID); await assertFails(save(alice, { gold: 260 })); await assertFails(save(alice, { gold: 260, gd: DAYNO(), gg: 100 })); });
+await t('生徒の端末からはチーム戦の額（+100G）を、その日の記録なしでは書けない（1日の上限をなくしたので、記録つきなら ふつうの報酬として通る。2026-12-11）', async () => { await age(SID); await assertFails(save(alice, { gold: 260 })); });
 await t('先生は町の名前を書ける', () => assertSucceeds(teacher.ref(P('classes/1-2/town')).set('ひかりの町')));
 await t('先生はクラスの記録に新しい項目を足せる（オープニングを見た・クリアした単元）', () => assertSucceeds(teacher.ref(P('classes/1-2')).update({ op: true, opSeen: { 1: true }, clear: ['matter', 'light'], areas: { matter: { done: true } } })));
 await t('生徒はクラスの記録を読める', () => assertSucceeds(alice.ref(P('classes/1-2')).get()));

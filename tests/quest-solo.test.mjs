@@ -19,7 +19,7 @@ test('レベルが上がるほど強く、上限は1.5倍で止まる', () => {
 import { soloBossHp, soloReward, soloGold, soloDayCap } from '../quest.js';
 test('ゴールド：敵1体＝学年×2G、1日の上限＝学年×50G、ボスは3倍・復習は半分', () => {
   assert.deepEqual([1, 2, 3].map(soloGold), [2, 4, 6]);
-  assert.deepEqual([1, 2, 3].map(soloDayCap), [50, 100, 150]);
+  assert.deepEqual([1, 2, 3].map(soloDayCap), [1000000, 1000000, 1000000]);   /* 2026-12-11 に1日の上限をなくした */
   assert.equal(soloReward(100, false, 2).gold, 4);
   assert.equal(soloReward(100, true, 2).gold, 2);
   assert.equal(soloReward(100, false, 2, true).gold, 12);

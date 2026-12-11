@@ -21,10 +21,11 @@ ITEMS = {'potion': 30, 'ether': 40, 'wing': 20, 'potion2': 55, 'ether2': 70, 'po
 GEAR_PRICE = [150, 220, 300, 400, 500, 600]
 WEAP = {'w%d' % (i + 1): p for i, p in enumerate(GEAR_PRICE)}
 ARMO = {'a%d' % (i + 1): p for i, p in enumerate(GEAR_PRICE)}
-# ひとりで冒険の1日の上限（学年×50G。2026-11-16 に 学年×10G から5倍）。gd＝日本時間の日の番号・gg＝その日に稼いだ額
+# ひとりで冒険の1日の上限（gd＝日本時間の日の番号・gg＝その日に稼いだ額）。2026-12-11 に上限をなくした（柳楽さんの判断）。
+# 記録の形（gd・gg）はそのまま残し、上限だけ所持金の上限と同じ 1000000 にした。1回の保存で＋200まで・20秒の間隔は残る。前は 学年×50G
 DAY = 86400000
 JST = 32400000
-CAP = "($sid.beginsWith('1-') ? 50 : $sid.beginsWith('2-') ? 100 : 150)"
+CAP = "1000000"
 # ---------------------------------------------------------------- キャラ第2版（リカリア・2026-11-13）
 # 6職業・技15個（ランク sr/<i> は 1 か 2）・もらったSPの合計 spt。数値は rikaria-data.js と同じ
 JOBS = ['warrior', 'mage', 'priest', 'hunter', 'monk', 'summoner']
@@ -199,7 +200,7 @@ c['.validate'] = ("newData.hasChildren(['n','j','lv','exp','gold','sp','spt']) &
                   " && newData.child('spt').isNumber() && newData.child('spt').val() >= 0 && newData.child('spt').val() <= 600")
 c['spt'] = {".validate": True}
 c['gd'] = {".validate": "newData.isNumber() && newData.val() >= 0"}
-c['gg'] = {".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 150"}
+c['gg'] = {".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"}
 # ひとりで冒険のボスを倒した単元（単元の id → true）。2026-11-16
 c['bc'] = {"$k": {".validate": "$k.matches(/^[a-z]{2,12}$/) && newData.val() === true"}}
 # 鍛冶屋の ＋（0〜5 の整数）・図鑑（単元ごとの 0〜2047 の整数。しるしは増えるだけ）・裏ボス（単元 → true）。2026-11-19
