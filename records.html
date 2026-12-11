@@ -254,7 +254,7 @@ import { EX, EX_ID, chKey, exChapters, exSets, exCount, exLack } from './exam-to
 import { TR, TR_TOP, trChapters, trRank } from './trial.js?v=20261210175205';
 import { loadHard } from './hardq.js?v=20261210175205';
 import { fiscalYear, makeCode } from './quest.js?v=20261210175205';
-import { gotList, UNITS, LV_MAX, JOBS, expToNext, statsOf, weaponName, armorName, ITEMS, learned, rankOf, heroImg, migrateChar, upName, zkCount, ZK_N, uraName, extraTitles, czkOf } from './rikaria-data.js?v=20261210175205';
+import { gotList, UNITS, LV_MAX, JOBS, expToNext, statsOf, weaponName, armorName, ITEMS, learned, rankOf, heroImg, migrateChar, upName, zkCount, ZK_N, uraName, extraTitles, czkOf, jobLabel } from './rikaria-data.js?v=20261210175205';
 var $ = function (id) { return document.getElementById(id); };
 var uid = null, rows = [], titles = {}, open = {}, HS = [];
 
@@ -832,7 +832,7 @@ function rkDraw() {
   $('rkTb').innerHTML = rows.map(function (s) {
     var c = s.ch; if (!c) return '<tr class="rknone"><td>' + s.no + '</td><td colspan="8">キャラをまだ作っていない</td></tr>';
     var J = JOBS[c.j] || JOBS.warrior, lv = c.lv || 1, p = lv >= LV_MAX ? 100 : Math.round((c.exp || 0) / expToNext(lv) * 100), eq = c.eq || {};
-    return '<tr class="rkrow' + (s.no === RK.sel ? ' sel' : '') + '" data-no="' + s.no + '" tabindex="0"><td>' + s.no + '</td><td>' + rkEsc(c.n) + '</td><td><span class="rkjob"><i style="background:' + J.color + '"></i>' + J.n + '</span></td>' +
+    return '<tr class="rkrow' + (s.no === RK.sel ? ' sel' : '') + '" data-no="' + s.no + '" tabindex="0"><td>' + s.no + '</td><td>' + rkEsc(c.n) + '</td><td><span class="rkjob"><i style="background:' + J.color + '"></i>' + jobLabel(c.j, c.pr) + '</span></td>' +
       '<td><b>Lv' + lv + '</b><span class="rkxp" title="次のレベルまで ' + p + '%"><i style="width:' + p + '%"></i></span></td><td>' + (c.gold || 0) + ' G</td>' +
       '<td>' + (c.sp > 0 ? '<span class="rksp">' + c.sp + '</span>' : 0) + ' / ' + (c.spt || 0) + '</td><td>' + upName(weaponName(c.j, eq.w), c, 'w') + '・' + upName(armorName(c.j, eq.a), c, 'a') + '</td>' +
       '<td>' + us.filter(function (u) { return (c.bc || {})[u.id]; }).length + ' / ' + us.length + '</td><td>' + rkN(c.ttl) + '</td></tr>';
@@ -848,7 +848,7 @@ function rkDetail() {
   var items = Object.keys(inv).filter(function (k) { return inv[k] > 0 && ITEMS[k]; }).map(function (k) { return '<span>' + ITEMS[k].ic + ' ' + ITEMS[k].n + ' ×' + inv[k] + '</span>'; }).join('') || 'なし';
   var ttl = Object.keys(c.ttl || {}).map(function (k) { return c.ttl[k]; }).concat(extraTitles(c)).map(function (t) { return '<span>🏅 ' + rkEsc(t) + '</span>'; }).join('') || 'なし';   /* 図鑑・裏ボスの称号は zk・ub から（2026-11-19） */
   var ub = c.ub || {}, zkGot = rkUnits().reduce(function (n, u) { return n + zkCount(c, u.id); }, 0), zkAll = rkUnits().length * ZK_N;
-  box.innerHTML = '<div class="rkhero"><img src="' + heroImg(c.j, c.lk) + '" alt=""><div><h3>' + s.no + '番 ' + rkEsc(c.n) + '</h3><div class="sub">' + J.n + (c.pr ? '（昇格）' : '') + '・Lv' + lv + (lv >= LV_MAX ? '（最高レベル）' : '（次まで ' + (expToNext(lv) - (c.exp || 0)) + ' 経験値）') + '</div></div></div>' +
+  box.innerHTML = '<div class="rkhero"><img src="' + heroImg(c.j, c.lk, c.pr) + '" alt=""><div><h3>' + s.no + '番 ' + rkEsc(c.n) + '</h3><div class="sub">' + jobLabel(c.j, c.pr) + (c.pr ? '（昇格）' : '') + '・Lv' + lv + (lv >= LV_MAX ? '（最高レベル）' : '（次まで ' + (expToNext(lv) - (c.exp || 0)) + ' 経験値）') + '</div></div></div>' +
     '<h4>能力</h4><div class="rkkv"><span>HP</span><b>' + st.mhp + '</b><span>攻撃</span><b>' + st.atk + '</b><span>MP</span><b>' + st.mmp + '</b><span>ゴールド</span><b>' + (c.gold || 0) + ' G</b></div>' +
     '<h4>技（SP 残り ' + (c.sp || 0) + '／もらった合計 ' + (c.spt || 0) + '）</h4>' + sk +
     '<h4>装備</h4><div class="rkkv"><span>武器</span><b>' + upName(weaponName(c.j, eq.w), c, 'w') + '</b><span>防具</span><b>' + upName(armorName(c.j, eq.a), c, 'a') + '</b></div>' +
