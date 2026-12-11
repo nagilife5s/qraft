@@ -1,7 +1,7 @@
 /* 受験の塔（2026-12-04）：3年のキャラの「ひとりで冒険」。分野別4つ＋総合。敵の強さと問題の難しさを別々にえらぶ。
  * 絵と敵は今ある単元のダンジョンを借りる。進み（階・制覇）は端末の localStorage だけ（キャラには書かない＝ルールを増やさない） */
-import { DIFF, QDIFF } from './rikaria-data.js?v=20261210175205';
-import { lackOf } from './hardq.js?v=20261210175205';
+import { DIFF, QDIFF } from './rikaria-data.js?v=20261211145132';
+import { lackOf } from './hardq.js?v=20261211145132';
 export var EX_ID = 'juken';   /* 範囲の置き場所：quest/<年度>/ranges/3/juken = { n, u, s }（テスト範囲の一覧には出さない） */
 export var EX_FLOORS = 5;
 export var EX = [
