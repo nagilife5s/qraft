@@ -7,7 +7,8 @@
  * ・見た目まわり：背景の読み込みと切り替え、順位のアニメーション、紙吹雪、QR
  */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { connectAuthEmulator, initializeAuth, signInAnonymously, browserSessionPersistence, indexedDBLocalPersistence }
+import { connectAuthEmulator, initializeAuth, signInAnonymously, browserSessionPersistence, indexedDBLocalPersistence,
+         GoogleAuthProvider, signInWithPopup, signOut, browserPopupRedirectResolver }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { connectDatabaseEmulator, getDatabase, ref, set, get, update, remove, onValue, serverTimestamp, push }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
@@ -55,6 +56,38 @@ export async function signIn() {
     throw new Error('匿名ログインに失敗しました（' + (e.code || e.message) +
       '）。Firebase の Authentication で「匿名」が有効か確認してください。');
   }
+}
+
+/*
+ * 先生だけの Google ログイン（2026-12-16）。
+ * 匿名の ID はサイトのデータを消すと別の ID になるので、先生の画面は Google の ID を admins に登録する。
+ * ログアウトしたあとは、次の signIn() が匿名でログインし直す。児童・生徒の画面は匿名のまま。
+ */
+export function isGoogleUser() {
+  return !!auth.currentUser && auth.currentUser.providerData.some(function (p) { return p.providerId === 'google.com'; });
+}
+/* el に「Googleでログイン」か「ログアウト」を出す。showMail は投影しない画面だけ true */
+export function mountTeacherAccount(el, showMail) {
+  var on = isGoogleUser(), note = document.createElement('span'), b = document.createElement('button'), msg = document.createElement('span');
+  b.type = 'button'; b.className = on ? 'btn sub' : 'main btn'; b.id = on ? 'btnLogout' : 'btnGoogle'; b.textContent = on ? 'ログアウト' : 'Googleでログイン';
+  note.textContent = on ? (showMail ? auth.currentUser.email || '' : 'Googleでログイン中') + ' ' : '';
+  msg.setAttribute('role', 'status');
+  b.onclick = async function () {
+    msg.textContent = '';
+    try {
+      if (on) await signOut(auth);
+      else {
+        var g = new GoogleAuthProvider(); g.setCustomParameters({ prompt: 'select_account' });
+        await signInWithPopup(auth, g, browserPopupRedirectResolver);
+      }
+      location.reload();
+    } catch (e) {
+      var c = e.code || e.message;
+      if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return;
+      msg.textContent = ' ' + (c === 'auth/popup-blocked' ? 'ログインの窓がブロックされました。ポップアップを許可して、もう一度押してください。' : 'できませんでした（' + c + '）');
+    }
+  };
+  el.replaceChildren(note, b, msg);
 }
 
 /* 正解のみ 1000 × (1 − 経過 ÷ 制限 ÷ 2)。出題直後=1000点、時間切れ直前=約500点 */

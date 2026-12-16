@@ -77,6 +77,7 @@
       <!-- 窓のいちばん下の「行」ボタン（承認ずみモック①の形。2026-11-17） -->
       <button class="btn go" id="btnCreate" type="button"><span>部屋を作る<small>この下の地図で単元をえらんでから押す</small></span></button>
       <div id="setupErr" class="err hide" role="alert" style="margin-top:0"></div>
+      <div id="acct" class="q-sub"></div>
     </div>
     <!-- 冒険の地図：場所を押すと、その単元になる。霧＝まだボスを倒していない・旗＝クリア -->
     <div class="panel am-wrap" id="amWrap">
@@ -136,7 +137,7 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script type="module">
 import { signIn, db, ref, set, get, update, remove, onValue, serverNow, shuffle, mountSetPicker,
-         decryptSet, prepareQuestion, maskOf, $, showScreen, confetti, qrSvg, loadQEdits, applyQEdits, setIdOf, loadQStatOf } from './lib.js?v=20261211145132';
+         decryptSet, prepareQuestion, maskOf, $, showScreen, confetti, qrSvg, loadQEdits, applyQEdits, setIdOf, loadQStatOf, mountTeacherAccount } from './lib.js?v=20261211145132';
 import { onChildAdded, onChildChanged, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { fiscalYear } from './quest.js?v=20261211145132';
 import { TOWN, TOWN_DEFAULT, TOWN_MAX, townStart, JOBS, heroImg, statsOf, unitOf, addExp, bossSp, bossTitle, zkMerge, migrateChar, battleBg, LV_MAX, OBLION, OB_FORMS, obNext, obFirst, obTitle, oblionImg, REWARD, ELEM, DIFF, diffOf, QDIFF,
@@ -174,7 +175,8 @@ function gOf(sid) { return Number(String(sid || '').split('-')[0]) || 0; }
   showScreen('s-setup');
   try {
     uid = (await signIn()).uid;
-    if ((await get(ref(db, 'admins/' + uid))).val() !== true) throw new Error('この端末は先生の端末として登録されていません。先に記録画面（records.html）で登録してください。');
+    mountTeacherAccount($('acct'), false);
+    if ((await get(ref(db, 'admins/' + uid))).val() !== true) throw new Error('先生として登録されていません。先生のGoogleアカウントでログインしてください（初めてのアカウントは、記録画面 records.html で登録します）。');
     var all = await (await fetch('questions/index.json', { cache: 'no-cache' })).json();
     SETS = all.filter(function (s) { return !(s.types && s.types.text); });
     try { $('pw').value = sessionStorage.getItem('qraft.pw') || ''; } catch (e) {}
