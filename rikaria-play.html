@@ -270,9 +270,14 @@ function groupScreen() {
     b.onclick = function () { gp = n; box.querySelectorAll('button').forEach(function (x, k) { x.classList.toggle('on', k + 1 === n); x.setAttribute('aria-pressed', k + 1 === n ? 'true' : 'false'); }); $('btnGp').disabled = false; };
     box.appendChild(b);
   })(i);
+  if (state.tmp) {   /* 今日だけの班（2026-12-18）：ふだんの班は選んだ状態にせず、今日の班はこの部屋の中だけで覚える */
+    var usual = gp; gp = 0; try { var t = JSON.parse(localStorage.getItem('qraft.rikaria.tmpgp') || '{}'); if (t.pin === pin && t.sid === sid) gp = Number(t.gp) || 0; } catch (e) {}
+    box.querySelectorAll('button').forEach(function (x, k) { x.classList.toggle('on', k + 1 === gp); x.setAttribute('aria-pressed', k + 1 === gp ? 'true' : 'false'); });
+    $('gpNote').textContent = '今日だけの班です。今日いっしょにやる班をえらんでね' + (usual ? '（ふだんは ' + usual + '班。次の授業でもどります）' : '');
+  }
   $('btnGp').disabled = !gp;
-  if (gp) $('gpNote').textContent = '前回は ' + gp + '班でした。同じなら、そのまま「この班で参加」';
-  $('btnGp').onclick = function () { try { localStorage.setItem(key, String(gp)); } catch (e) {} joinRoom(); };
+  if (gp && !state.tmp) $('gpNote').textContent = '前回は ' + gp + '班でした。同じなら、そのまま「この班で参加」';
+  $('btnGp').onclick = function () { try { if (state.tmp) localStorage.setItem('qraft.rikaria.tmpgp', JSON.stringify({ pin: pin, sid: sid, gp: gp })); else localStorage.setItem(key, String(gp)); } catch (e) {} joinRoom(); };
   showScreen('s-group');
 }
 
@@ -673,14 +678,14 @@ async function showResult() {
   } else if (r && r.party) {
     var mine = await applyPartyReward(r);
     if (r.boss) { $('rTitle').textContent = U.boss.n + ' を たおした！'; confetti($('conf'), 40); }
-    [['けいけんち', '+' + mine.exp], ['ゴールド', '+' + mine.gold + (mine.capped ? '（今日の上限）' : '')], ['正解', r.ok + '/' + r.ans], (r.tr ? ['天空の試験場', r.fl + '階まで'] : ['班の進み', r.fl > 4 ? 'ボスの間' : r.fl + '階 🔑' + r.keys])].forEach(function (x) { var c = el('div', 'card'); c.appendChild(el('span', 'mut', x[0])); c.appendChild(el('b', '', x[1])); box.appendChild(c); });
+    [['けいけんち', '+' + mine.exp], ['ゴールド', '+' + mine.gold + (mine.capped ? '（今日の上限）' : '')], ['正解', r.ok + '/' + r.ans], (r.tr ? ['天空の試験場', r.fl + '階まで'] : [state && state.tmp ? '今日の班' : '班の進み', r.fl > 4 ? 'ボスの間' : r.fl + '階 🔑' + r.keys])].forEach(function (x) { var c = el('div', 'card'); c.appendChild(el('span', 'mut', x[0])); c.appendChild(el('b', '', x[1])); box.appendChild(c); });
     if (mine.up) { $('rLv').textContent = 'LEVEL UP! Lv.' + mine.lv; $('rLv').classList.remove('hide'); }
     $('rNote').textContent = mine.saved ? 'ごほうびは自分のキャラに保存しました。' : 'ごほうびを保存できませんでした。通信を確かめて、もう一度ひらいてください。';
   } else if (r) {
     if (r.boss) { $('rTitle').textContent = U.boss.n + ' を たおした！'; $('rStory').textContent = storyBoss(U, tw.n, tw.st, U.g !== Number(sid.split('-')[0])).s; $('rStory').classList.remove('hide'); confetti($('conf'), 40); }
-    [['けいけんち', '+' + r.exp], ['ゴールド', '+' + r.gold], ['正解', r.ok + '/' + r.ans], (r.tr ? ['天空の試験場', r.fl + '階まで'] : ['班の進み', r.fl > 4 ? 'ボスの間' : r.fl + '階 🔑' + r.keys])].forEach(function (x) { var c = el('div', 'card'); c.appendChild(el('span', 'mut', x[0])); c.appendChild(el('b', '', x[1])); box.appendChild(c); });
+    [['けいけんち', '+' + r.exp], ['ゴールド', '+' + r.gold], ['正解', r.ok + '/' + r.ans], (r.tr ? ['天空の試験場', r.fl + '階まで'] : [state && state.tmp ? '今日の班' : '班の進み', r.fl > 4 ? 'ボスの間' : r.fl + '階 🔑' + r.keys])].forEach(function (x) { var c = el('div', 'card'); c.appendChild(el('span', 'mut', x[0])); c.appendChild(el('b', '', x[1])); box.appendChild(c); });
     if (r.up) { $('rLv').textContent = 'LEVEL UP! Lv.' + r.lv; $('rLv').classList.remove('hide'); }
-    $('rNote').textContent = (r.ttl ? '称号「' + r.ttl + '」を手に入れた！　' : '') + (r.sp ? 'スキルポイント +' + r.sp + '（次の準備画面で技を上げられる）　' : '') + 'つづきは次の授業で。';
+    $('rNote').textContent = (r.ttl ? '称号「' + r.ttl + '」を手に入れた！　' : '') + (r.sp ? 'スキルポイント +' + r.sp + '（次の準備画面で技を上げられる）　' : '') + (state && state.tmp ? '次の授業は、ふだんの班の続きから。' : 'つづきは次の授業で。');
   } else $('rNote').textContent = '結果を読みこめませんでした';
   showScreen('s-result');
 }

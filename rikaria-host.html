@@ -59,6 +59,7 @@
         <select id="selC" aria-label="組"></select>
         <span class="q-sub" id="townInfo"></span>
         <label class="q-sub" style="margin-left:.6em" title="ほかの学年・組の生徒も、自分のキャラで入れます。町・旗・班の進み・試験場の記録は、ここでえらんだクラスにだけ残ります"><input type="checkbox" id="chkMix"> 学年・組をまぜる</label>
+        <label class="q-sub" style="margin-left:.6em" title="休みが多い日などに、いつもとちがう班で遊びます。どの班も1階から始まり、進みは残りません。ふだんの班の番号と進みは変わりません。経験値とゴールドは各自に入ります"><input type="checkbox" id="chkTmp" autocomplete="off"> 今日だけの班</label>
         <button type="button" class="iconbtn" id="btnTown" aria-label="町の名前を変える" title="町の名前を変える" aria-expanded="false">✏️</button>
         <span id="townEdit" class="hide"><input type="text" id="townName" maxlength="12" autocomplete="off" aria-label="町の名前（12文字まで）" placeholder="ルーメンの村">
           <button type="button" class="btn sub" id="townSave">決定</button> <button type="button" class="linkbtn" id="townCancel" style="color:#fff">やめる</button></span></div>
@@ -333,6 +334,7 @@ $('btnCreate').onclick = async function () {
     await set(ref(db, 'rooms/' + pin + '/hostUid'), uid);
     S = { mode: 'rikaria', phase: 'lobby', bg: 'lab', y: YEAR, g: Number($('selG').value), c: Number($('selC').value), unit: U.id, tl: Number(segVal('segTime')), kind: segVal('segMode'), df: segVal('segDf'), qd: qd };
     if ($('chkMix').checked) S.mix = true;   /* 学年・組をまぜる（2026-12-07）：生徒が自分の学年・組・番号で入る。クラスの記録は S.g・S.c にだけ */
+    if ($('chkTmp').checked) S.tmp = true;   /* 今日だけの班（2026-12-18）：どの班も1階から。班の進みは読まず、残さない。生徒の端末も、この班の番号を次の授業に持ちこさない */
     if (S.kind === 'tr') { S.tr = segVal('segTr'); S.cap = Number(segVal('segCap')); TRC = { u: {}, q: {} }; }
     if (S.kind === 'ob') { S.ob = Number($('selOb').value); S.sem = Number(segVal('segSem')); if (!S.ob) throw new Error('戦う形態をえらんでください'); }
     await set(ref(db, 'rooms/' + pin + '/state'), S);
@@ -343,7 +345,7 @@ $('btnCreate').onclick = async function () {
     var base = location.href.replace(/rikaria-host\.html.*$/, '');
     $('joinUrl').textContent = base.replace(/^https?:\/\//, '') + 'rikaria-play.html';
     $('pin').textContent = pin.slice(0, 3) + ' ' + pin.slice(3);
-    $('lbSub').textContent = S.g + '年' + S.c + '組 ・ ' + (S.tl / 60) + '分 ・ ' + diffLabel(); $('lbLack').textContent = lack ? '⚠ ' + lack : '';
+    $('lbSub').textContent = S.g + '年' + S.c + '組 ・ ' + (S.tl / 60) + '分 ・ ' + diffLabel() + (S.tmp ? ' ・ 今日だけの班' : ''); $('lbLack').textContent = lack ? '⚠ ' + lack : '';
     $('lbTitle').textContent = S.kind === 'ob' ? '忘却の城：' + OBLION[S.ob - 1].n : U.area + '（' + (U.g !== S.g ? U.g + '年 ' : '') + U.unit + '）';
     var svg = qrSvg(base + 'rikaria-play.html?pin=' + pin); if (svg) $('qr').innerHTML = svg; else $('qrcard').classList.add('hide');
     showScreen('s-lobby'); music('r-title');
@@ -398,6 +400,7 @@ function teamHpX(us) { var L = us.map(function (u) { return (CH[u] && CH[u].lv) 
 function memOf(u) { var p = players[u], ch = CH[u], st = statsOf(ch, true); return { gg: S && S.mix ? gOf(p.sid) : 0, id: u, name: ch.n || p.nick, j: ch.j, lk: ch.lk || p.lk, lv: ch.lv || 1, atk: st.atk, def: st.def, mhp: st.mhp, cut: st.cut, healX: st.healX, crit: st.crit, mmp: st.mmp, sr: ch.sr || {}, ld: ch.ld || null, pr: ch.pr ? 1 : 0, tt: titleOf(ch), it: carryOf(u) }; }   /* pr 昇格・tt 称号（2026-11-23） */
 /* 持っていく持ち物（準備画面で生徒が選んだ回復系を1つ。players/<uid>/it。自分のキャラが持っているものだけ） */
 function carryOf(u) { var p = players[u] || {}, ch = CH[u], k = String(p.it || '').replace(/^!/, ''); return ch && !ch.guest && isCarry(k) && ch.inv && ch.inv[k] > 0 ? k : ''; }
+async function loadProg(n) { return S.tmp ? {} : (await get(ref(db, progPath(n)))).val() || {}; }   /* 今日だけの班は、いつも1階から */
 function progPath(n) { return qpath('teams/' + S.g + '-' + S.c + '/' + U.id + '/' + n); }
 /* リーダー：前回のリーダーの次の出席番号（その日に来ている人の中で） */
 function pickLeader(uids, lastSid) {
@@ -423,7 +426,7 @@ $('btnStart').onclick = async function () {
   if (S.kind !== 'tr') for (var n of Object.keys(g)) {
     if (!Number(n)) continue;
     if (O) { GR[n] = { G: E.newGroup({ unit: U, diff: S.df, gg: S.g, mem: g[n].map(memOf) }), lead: g[n][0], prog: {}, bossLaps: [], who: {} }; E.startOblion(GR[n].G, O); gp[n] = { lead: g[n][0] }; continue; }
-    var prog = (await get(ref(db, progPath(n)))).val() || {};
+    var prog = await loadProg(n);
     var lead = pickLeader(g[n], prog.lead);
     GR[n] = { G: E.newGroup({ unit: U, diff: S.df, gg: S.g, lap: prog.lap || 0, fl: prog.fl || 1, keys: prog.keys || 0, wins: prog.wins || 0, mem: g[n].map(memOf), snap: prog.snap || null, hpX: teamHpX(g[n]) }),
               lead: lead, prog: prog, bossLaps: [], who: Object.assign({}, prog.who || {}) };
@@ -476,7 +479,7 @@ async function lateJoin() {
     if (S.kind === 'tr') { var R0 = GR[Object.keys(GR)[0]]; if (!R0) continue; if (!GR[n]) { GR[n] = R0; S.gp[n] = { lead: R0.lead }; await update(ref(db, 'rooms/' + pin + '/state/gp'), S.gp); } E.addMember(R0.G, memOf(u)); P[u] = null; D.sendQ(u); continue; }
     if (!GR[n] && O) { GR[n] = { G: E.newGroup({ unit: U, diff: S.df, gg: S.g, mem: [memOf(u)] }), lead: u, prog: {}, bossLaps: [], who: {} }; E.startOblion(GR[n].G, O); S.gp[n] = { lead: u }; await update(ref(db, 'rooms/' + pin + '/state/gp'), S.gp); buildGrid(); }
     else if (!GR[n]) {
-      var prog = (await get(ref(db, progPath(n)))).val() || {};
+      var prog = await loadProg(n);
       GR[n] = { G: E.newGroup({ unit: U, diff: S.df, gg: S.g, lap: prog.lap || 0, fl: prog.fl || 1, keys: prog.keys || 0, wins: prog.wins || 0, mem: [memOf(u)], snap: prog.snap || null, hpX: teamHpX([u]) }), lead: u, prog: prog, bossLaps: [], who: Object.assign({}, prog.who || {}) };
       S.gp[n] = { lead: u }; await update(ref(db, 'rooms/' + pin + '/state/gp'), S.gp); buildGrid();
     } else E.addMember(GR[n].G, memOf(u));
@@ -619,7 +622,7 @@ async function finish() {
   for (var n of Object.keys(GR)) {
     var R = GR[n], G = R.G, out = E.results(G), snap = E.snapshot(G);
     G.order.forEach(function (u) { if (players[u]) R.who[players[u].sid] = true; });
-    up[progPath(n)] = { fl: snap.fl, keys: snap.keys, wins: snap.wins, lap: snap.lap, lead: players[R.lead] ? players[R.lead].sid : '', snap: snap, who: R.who, t: TS };
+    if (!S.tmp) up[progPath(n)] = { fl: snap.fl, keys: snap.keys, wins: snap.wins, lap: snap.lap, lead: players[R.lead] ? players[R.lead].sid : '', snap: snap, who: R.who, t: TS };
     for (var u of G.order) {
       var p = players[u], ch = CH[u], o = out[u]; if (!p || !ch || !o) continue;
       var r = { exp: o.exp, gold: o.gold, ok: o.ok, ans: o.ans, fl: snap.fl, keys: snap.keys, boss: R.bossLaps.length ? 1 : 0 };
@@ -700,11 +703,11 @@ function showEnd(firstBoss, saveErr) {
     var G = GR[n].G, c = el('div', 'gp-card');
     c.appendChild(el('b', '', n + '班　' + (G.kind === 'boss' || G.fl > 4 ? 'ボスの間' : G.fl + '階') + '　🔑' + G.keys + (G.lap ? '　' + (G.lap + 1) + '周目' : '')));
     if (GR[n].bossLaps.length) c.appendChild(el('div', '', '🎉 ' + U.boss.n + ' をたおした！'));
-    c.appendChild(el('div', 'prog', G.ph === 'battle' ? '戦闘の途中で止めた（次は続きから）' : '探索の途中で止めた（次は続きから）'));
+    c.appendChild(el('div', 'prog', S.tmp ? '今日だけの班（進みは残りません）' : G.ph === 'battle' ? '戦闘の途中で止めた（次は続きから）' : '探索の途中で止めた（次は続きから）'));
     box.appendChild(c);
   });
   if (firstBoss) { $('endTitle').textContent = U.area + 'の霧が晴れた！'; confetti($('conf'), 50); }
-  $('endNote').textContent = saveErr || 'キャラ・班の進み具合を保存しました。次の授業は、班ごとに続きから始まります。';
+  $('endNote').textContent = saveErr || (S.tmp ? '経験値とゴールドを保存しました。今日だけの班だったので、次の授業は、ふだんの班の続きから始まります。' : 'キャラ・班の進み具合を保存しました。次の授業は、班ごとに続きから始まります。');
   showScreen('s-end');
 }
 /* ------------------------------------------------------------ 天空の試験場（チーム戦）。2026-12-04 */
